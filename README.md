@@ -1,3 +1,9 @@
+# ha-fritz_thermostat
+
+<!-- Short description follows with the first OpenSpec change. -->
+
+---
+
 # openspec-project-template
 
 Template for projects using [OpenSpec](https://github.com/Fission-AI/OpenSpec)

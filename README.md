@@ -1,105 +1,228 @@
-# ha-fritz_thermostat
+<img src="custom_components/fritzbox_thermostat_presets/brand/icon.png" alt="" width="96" align="right">
 
-<!-- Short description follows with the first OpenSpec change. -->
+# Thermostat Presets for Fritzbox
 
----
+[![Validate](https://github.com/tombrain/fritzbox-thermostat-presets/actions/workflows/validate.yml/badge.svg)](https://github.com/tombrain/fritzbox-thermostat-presets/actions/workflows/validate.yml)
+[![Tests](https://github.com/tombrain/fritzbox-thermostat-presets/actions/workflows/tests.yml/badge.svg)](https://github.com/tombrain/fritzbox-thermostat-presets/actions/workflows/tests.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/tombrain/fritzbox-thermostat-presets)](https://github.com/tombrain/fritzbox-thermostat-presets/releases)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
+[![License: MIT](https://img.shields.io/github/license/tombrain/fritzbox-thermostat-presets)](LICENSE)
 
-# openspec-project-template
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tombrain&repository=fritzbox-thermostat-presets&category=integration)
 
-Template for projects using [OpenSpec](https://github.com/Fission-AI/OpenSpec)
-and Claude Code in VS Code (extension `anthropic.claude-code`). The machine side
-(mise, Node, Claude Code settings, global skills, the `pj` command) comes from
-`ansible-terminal` (`playbooks/dev_tools.yml`). Background and decisions:
-[docs/dev-tools.md in ansible-terminal](https://github.com/tycho991/ansible-terminal/blob/main/docs/dev-tools.md).
+🇩🇪 [Deutsche Anleitung](README.de.md)
 
-## Contents
+A Home Assistant custom integration to change the **comfort** and **eco (reduced)**
+temperature** of FRITZ!DECT radiator thermostats connected to a Fritzbox.
 
-| File | Purpose |
+The built-in AVM FRITZ!SmartHome integration can only change the current target temperature.
+The comfort and eco temperatures used by the thermostat's schedule can only be changed in
+the Fritzbox web UI. This integration makes them available as entities, so you can change them
+from dashboards, scripts and automations.
+
+> **Disclaimer:** This is an independent community project. It is not affiliated with,
+> endorsed by or supported by AVM / FRITZ!. FRITZ!, FRITZ!Box and FRITZ!DECT are trademarks
+> of their respective owners.
+
+## Features
+
+- Two entities per thermostat: **Comfort temperature** and **Eco temperature**
+  (8–28 °C, 0.5 °C steps)
+- Uses the official, documented
+  [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
+- Set up through the UI, no YAML required
+- Local polling (every 60 seconds), no cloud
+- Re-authentication when the password changes
+- Diagnostics download for bug reports
+- English and German translations
+
+## Requirements
+
+| | |
 |---|---|
-| `.mise.toml` | Node and OpenSpec pinned exactly, telemetry off, tasks `openspec-profile` and `openspec-sync` |
-| `.gitignore` | keeps `.claude/settings.local.json` (personal approvals) local |
-| `renovate.json` | updates by PR, 7-day minimum age, Node majors only after approval |
-| `.github/workflows/openspec-drift.yml` | checks that the committed skills and commands match the pinned version exactly |
+| Fritzbox | FRITZ!OS **8.20** or newer |
+| Thermostats | FRITZ!DECT 301 (tested), 302 and other thermostats exposed by the REST API should work |
+| Home Assistant | 2025.3 or newer |
+| Fritzbox user | rights **Smart Home** and **FRITZ!Box Einstellungen** (FRITZ!Box settings) |
 
-## New project
+### Create a Fritzbox user
 
-```bash
-pj new <name>
+1. Open the Fritzbox web UI (http://fritz.box).
+2. Go to **System → FRITZ!Box Users → Add User**.
+3. Choose a name (e.g. `homeassistant`) and a strong password.
+4. Enable the rights **Smart Home** and **FRITZ!Box Einstellungen**.
+   The second right is required by the REST API to *change* thermostat settings.
+   Reading works with **Smart Home** alone.
+5. Save.
+
+## Installation
+
+### HACS (recommended)
+
+1. In HACS open the menu (⋮) → **Custom repositories**.
+2. Add `https://github.com/tombrain/fritzbox-thermostat-presets` with type **Integration**.
+3. Search for **Thermostat Presets for Fritzbox** and download it.
+4. Restart Home Assistant.
+
+### Manual
+
+1. Copy the folder `custom_components/fritzbox_thermostat_presets` into the
+   `custom_components` folder of your Home Assistant configuration.
+2. Restart Home Assistant.
+
+## Configuration
+
+1. Go to **Settings → Devices & services → Add integration**.
+2. Search for **Thermostat Presets for Fritzbox**.
+3. Enter:
+   - **Host**: `fritz.box` or the IP address of your Fritzbox
+   - **Username** and **Password** of the Fritzbox user created above
+
+Every thermostat appears as a device with two entities in the **Configuration** section.
+
+## Usage
+
+### Entities
+
+| Entity | Description |
+|---|---|
+| `number.<thermostat>_comfort_temperature` | Comfort temperature (schedule "heating" periods) |
+| `number.<thermostat>_eco_temperature` | Eco temperature (schedule "setback" periods) |
+
+The entity IDs depend on the thermostat name and the language of your Home Assistant at the
+time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`.
+
+### Dashboard card
+
+```yaml
+type: entities
+title: Heating living room
+entities:
+  - entity: number.living_room_comfort_temperature
+  - entity: number.living_room_eco_temperature
 ```
 
-`pj` creates `tycho991/<name>` as a private repo from this template, clones it to
-`~/Downloads/Code/<name>`, sets up mise and OpenSpec (Node and OpenSpec pinned,
-`openspec init --tools claude`), commits, pushes and opens the project in
-VS Code. There, in the Claude Code panel: `/opsx:propose "…"`.
+### Action
 
-By hand, without `pj`:
-
-```bash
-gh repo create tycho991/<name> --private --template tycho991/openspec-project-template --clone
-cd <name> && mise trust && mise install && mise run openspec-profile && openspec init --tools claude
-git add openspec .claude && git commit -m "Set up OpenSpec" && git push
+```yaml
+action: number.set_value
+target:
+  entity_id: number.living_room_comfort_temperature
+data:
+  value: 21.5
 ```
 
-`openspec-profile` sets the profile and delivery before the first files are
-generated; `openspec-sync` calls it itself afterwards every time. OpenSpec 1.14.3
-creates:
+### Automation example: warmer comfort temperature on cold days
 
-- `openspec/` with specs, changes and `config.yaml`
-- `.claude/commands/opsx/<id>.md`, available in Claude Code as `/opsx:<id>`
-- `.claude/skills/openspec-*/` for the skills
+```yaml
+automation:
+  - alias: "Raise comfort temperature when it's freezing"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.outdoor_temperature
+        below: 0
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_comfort_temperature
+        data:
+          value: 22.5
 
-`mise trust` is needed once per project. Blanket trust for whole directories
-(`trusted_config_paths`) is deliberately not set up.
-
-## Open an existing project
-
-```bash
-pj open            # pick from local and GitHub projects
-pj open frame      # or with a search term
+  - alias: "Normal comfort temperature"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.outdoor_temperature
+        above: 3
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_comfort_temperature
+        data:
+          value: 21.5
 ```
 
-Clones if needed, updates (`git pull --ff-only`), sets up mise and opens
-VS Code. If the project does not use OpenSpec yet, run `pj openspec` in the
-project folder: it adds the files from this template and commits them on the
-branch `openspec-setup` (not pushed).
+## Troubleshooting
 
-## Adding the template files to an existing project by hand
+| Problem | Solution |
+|---|---|
+| *Invalid authentication or missing user rights* during setup | Check username and password. Make sure the user has the **Smart Home** right. |
+| *Failed to connect* | Check the host. Try the IP address instead of `fritz.box`. Make sure FRITZ!OS is 8.20 or newer (older versions don't have the REST API). |
+| *Access denied … needs the right 'FRITZ!Box settings'* when changing a value | Give the Fritzbox user the right **FRITZ!Box Einstellungen**. |
+| Changing a value fails | If a **temperature limit** (*Temperaturgrenze*) is set for the thermostat in the Fritzbox, values outside this range may be rejected. |
+| Value is shown in Home Assistant but the thermostat display hasn't changed yet | The Fritzbox sends the new value with the next radio contact of the thermostat, which can take a few minutes. |
+| Thermostat shows up twice | This integration creates its own devices, separate from the built-in AVM FRITZ!SmartHome integration. |
 
-Copy `.mise.toml`, `.gitignore`, `renovate.json` and the workflow (to
-`.github/workflows/`) into the project, then continue as above from
-`mise trust`. If the project already has an `openspec/` folder, run just
-`mise run openspec-sync` instead of `openspec init`.
+### Debug logging
 
-## Updating OpenSpec
-
-Renovate opens a PR that raises the version in `.mise.toml`. On that PR's
-branch:
-
-```bash
-mise install
-mise run openspec-sync
-git add -A && git commit -m "Update OpenSpec skills"
+```yaml
+logger:
+  default: warning
+  logs:
+    custom_components.fritzbox_thermostat_presets: debug
 ```
 
-Only then does the drift check turn green. For several projects at once, use
-`scripts/bump-openspec.sh` in `ansible-terminal`.
+### Diagnostics
 
-## Your own skills in a project
+**Settings → Devices & services → Thermostat Presets for Fritzbox → ⋮ → Download diagnostics.**
+Username and password are removed. Please attach this file to bug reports.
 
-- Folder `.claude/skills/<name>/` with a `SKILL.md`. The folder name is the
-  skill name: `^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `openspec-`.
-- `description` in the frontmatter is required, otherwise Claude does not pick
-  the skill on its own. The drift check reports both.
-- Personal skills (`~/.claude/skills/`) take precedence over project skills of
-  the same name.
+## Development
 
-## Workflow per change
+### Probe script
 
-1. `/opsx:propose` in the Claude Code panel (proposal, tasks and spec deltas
-   under `openspec/changes/<name>/`)
-2. `openspec validate <name>` and `openspec show <name>`
-3. `/opsx:apply` to implement
-4. `/opsx:archive`, or `openspec archive <name> --yes`
+A standalone script (Python standard library only) to test the Fritzbox API without
+Home Assistant:
 
-The exact commands are in `.claude/commands/opsx/` and depend on the pinned
-OpenSpec version.
+```bash
+python tools/fritz_probe.py --user <user>                                # list thermostats
+python tools/fritz_probe.py --user <user> --get "<UID>"                  # full unit config as JSON
+python tools/fritz_probe.py --user <user> --uid "<UID>" --comfort 21.5   # set
+```
+
+### Local Home Assistant
+
+```bash
+cd ha-dev
+docker compose up -d
+```
+
+Home Assistant runs at http://localhost:8123 and loads the integration from
+`custom_components/`. Run `docker compose restart` after code changes.
+
+### Tests
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+Or without a local Python, in Docker:
+
+```bash
+docker run --rm -v "$PWD:/repo" -w /repo python:3.14-slim \
+  sh -c "pip install -q -r requirements_test.txt && pytest"
+```
+
+## Fork and development
+
+This repository is a fork of
+[tombrain/fritzbox-thermostat-presets](https://github.com/tombrain/fritzbox-thermostat-presets).
+It extends the integration with the thermostat's **weekly schedule** (read and write) and,
+later, holiday periods and a Lovelace card. The domain `fritzbox_thermostat_presets` is kept
+so the changes can be offered upstream; installing this fork replaces the original integration.
+
+Upstream changes are merged with:
+
+```bash
+git fetch upstream
+git merge upstream/main
+```
+
+Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec): proposals,
+specs, designs and tasks live in `openspec/changes/<name>/`, accepted specs in
+`openspec/specs/`. Node, OpenSpec and Python are pinned in `.mise.toml`
+(`mise install`); Renovate keeps dependencies up to date.
+
+## License
+
+[MIT](LICENSE)

@@ -1,2 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.har
+unit_*.json
+ha-dev/config/
+.pytest_cache/
+.ruff_cache/
+
 # Personal Claude Code approvals stay local and do not belong in the repo
 .claude/settings.local.json

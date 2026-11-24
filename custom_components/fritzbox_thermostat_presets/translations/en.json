@@ -48,6 +48,61 @@
     },
     "set_failed": {
       "message": "Could not set temperature: {error}"
+    },
+    "no_thermostats": {
+      "message": "The target contains no thermostat of this integration."
+    },
+    "invalid_schedule": {
+      "message": "The schedule must contain the weekdays monday to sunday, each with a list of windows."
+    },
+    "missing_day": {
+      "message": "The schedule is missing the weekday {day}. Use an empty list for a day without comfort periods."
+    },
+    "unknown_day": {
+      "message": "Unknown weekday {day}. Allowed: monday, tuesday, wednesday, thursday, friday, saturday, sunday."
+    },
+    "invalid_window": {
+      "message": "Invalid window {window} on {day}. Expected HH:MM-HH:MM with a start different from the end, e.g. 06:00-08:00."
+    },
+    "not_on_grid": {
+      "message": "Window {window} on {day}: times must be on a 15-minute step (:00, :15, :30, :45)."
+    },
+    "overlapping_windows": {
+      "message": "Window {window} on {day} overlaps with another window."
+    },
+    "too_many_switches": {
+      "message": "Too many switch points on {day}: the Fritzbox allows at most 4 changes to comfort and 4 changes to eco per day."
+    },
+    "no_comfort": {
+      "message": "The schedule contains no comfort window. The Fritzbox does not accept a schedule with the eco temperature only."
+    },
+    "invalid_timer": {
+      "message": "Invalid timer: {detail}"
+    },
+    "schedule_missing_rights": {
+      "message": "Access denied for {thermostats}. The Fritzbox user needs the right 'FRITZ!Box Einstellungen' (FRITZ!Box settings) to change the schedule."
+    },
+    "get_schedule_failed": {
+      "message": "Could not read the schedule: {errors}"
+    },
+    "set_schedule_failed": {
+      "message": "Could not set the schedule: {errors}. The previous schedules are in the Home Assistant log."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Get schedule",
+      "description": "Reads the weekly schedule of FRITZ!DECT thermostats from the Fritzbox. Returns comfort windows per weekday; the rest of the week uses the eco temperature."
+    },
+    "set_schedule": {
+      "name": "Set schedule",
+      "description": "Replaces the complete weekly schedule of FRITZ!DECT thermostats on the Fritzbox and activates it. Returns the previous schedule.",
+      "fields": {
+        "schedule": {
+          "name": "Schedule",
+          "description": "Comfort windows per weekday (monday to sunday, all required), e.g. [\"06:00-08:00\", \"17:00-22:00\"]. 15-minute steps, at most 4 windows per day, an empty list means eco all day. A window ending before it starts continues into the next day."
+        }
+      }
     }
   }
 }

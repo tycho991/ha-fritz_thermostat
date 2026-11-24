@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Action `get_schedule`: read the weekly schedule of thermostats as comfort windows per weekday.
+- Action `set_schedule`: replace the complete weekly schedule on the Fritzbox, with checks of the
+  REST API rules before sending and the previous schedule as response and in the log.
+- Unit configurations (incl. weekly timer) are polled every 10 minutes and included in the diagnostics.
+
 ## [0.1.3] - 2026-11-09
 
 ### Changed

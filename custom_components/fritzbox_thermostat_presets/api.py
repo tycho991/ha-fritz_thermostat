@@ -27,6 +27,15 @@ class FritzAuthError(FritzError):
     """Login failed or missing user rights."""
 
 
+class FritzRequestError(FritzConnectionError):
+    """The FRITZ!Box rejected a request (HTTP 4xx other than 401/403), e.g. an invalid timer."""
+
+    def __init__(self, method: str, path: str, status: int, body: str) -> None:
+        super().__init__(f"{method} {path} failed: HTTP {status} {body}")
+        self.status = status
+        self.body = body
+
+
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:
     # Format: 2$<iter1>$<salt1>$<iter2>$<salt2>
     _, iter1, salt1, iter2, salt2 = challenge.split("$")
@@ -81,6 +90,8 @@ class FritzSmartHomeApi:
                     if retry:
                         return await self._request(method, path, payload, retry=False)
                     raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
+                if 400 <= resp.status < 500:
+                    raise FritzRequestError(method, path, resp.status, await resp.text())
                 if resp.status >= 400:
                     raise FritzConnectionError(f"{method} {path} failed: HTTP {resp.status} {await resp.text()}")
                 text = await resp.text()
@@ -97,4 +108,13 @@ class FritzSmartHomeApi:
     async def set_temperature(self, uid: str, key: str, celsius: float) -> None:
         """Set comfortTemperature or reducedTemperature of a thermostat unit."""
         payload = {"interfaces": {"thermostatInterface": {key: {"mode": "temperature", "celsius": celsius}}}}
+        await self._request("PUT", f"configuration/units/{quote(uid)}", payload)
+
+    async def get_unit_config(self, uid: str) -> dict[str, Any]:
+        """Return the full configuration of one unit, including its timer."""
+        return await self._request("GET", f"configuration/units/{quote(uid)}")
+
+    async def set_weekly_timer(self, uid: str, entries: list[dict[str, Any]]) -> None:
+        """Replace the weekly timer of a unit and switch the timer to weekly mode."""
+        payload = {"timer": {"timerMode": "weekly", "weekly": entries}}
         await self._request("PUT", f"configuration/units/{quote(uid)}", payload)

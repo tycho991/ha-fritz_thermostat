@@ -22,6 +22,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 
 - Zwei Entitäten pro Thermostat: **Komfort-Temperatur** und **Eco-Temperatur**
   (8–28 °C, 0,5-°C-Schritte)
+- Aktionen zum **Lesen und Ersetzen des Wochenplans**, der auf der Fritzbox gespeichert ist
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -136,6 +137,73 @@ automation:
         data:
           value: 21.5
 ```
+
+### Wochenplan
+
+Der Wochenplan eines Thermostats ist auf der Fritzbox gespeichert und läuft auch weiter, wenn
+Home Assistant aus ist. Zwei Aktionen lesen und ersetzen ihn. Als Ziel taugen das
+Thermostat-Gerät, ein Bereich oder eine Entität des Thermostats (z. B. seine Komfort-Temperatur).
+
+Ein Plan nennt die **Komfort-Fenster** je Wochentag; den Rest der Woche gilt die
+Eco-Temperatur:
+
+```yaml
+action: fritzbox_thermostat_presets.get_schedule
+target:
+  entity_id: number.wohnzimmer_komfort_temperatur
+response_variable: plan
+```
+
+```yaml
+# Antwort
+thermostats:
+  <device_id>:
+    name: Wohnzimmer
+    enabled: true          # false, wenn der Zeitplan in der Fritzbox ausgeschaltet ist
+    schedule:
+      monday: ["06:00-08:00", "17:00-22:00"]
+      tuesday: ["06:00-08:00", "17:00-22:00"]
+      wednesday: ["06:00-08:00", "17:00-22:00"]
+      thursday: ["06:00-08:00", "17:00-22:00"]
+      friday: ["06:00-08:00", "15:00-23:00"]
+      saturday: ["08:00-23:00"]
+      sunday: ["08:00-22:00"]
+```
+
+`set_schedule` ersetzt den kompletten Plan jedes Ziels und schaltet den Zeitplan ein:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: wohnzimmer
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "22:00-01:00"]   # bis Samstag 01:00
+    saturday: ["08:00-23:00"]
+    sunday: []                               # ganztags Eco
+response_variable: sicherung
+```
+
+Regeln (werden geprüft, bevor etwas an die Fritzbox geht):
+
+- Alle sieben Wochentage sind Pflicht; eine leere Liste bedeutet ganztags Eco.
+- Zeiten im 15-Minuten-Raster, Format `HH:MM-HH:MM`, `24:00` ist als Ende erlaubt.
+- Ein Fenster, dessen Ende vor dem Beginn liegt, reicht in den Folgetag (Sonntag in den Montag).
+- Fenster dürfen sich nicht überschneiden; aneinandergrenzende Fenster werden zusammengefasst.
+- Höchstens 4 Wechsel auf Komfort und 4 Wechsel auf Eco pro Tag.
+- Mindestens ein Komfort-Fenster pro Woche.
+
+Beim Lesen werden Fenster an Mitternacht geteilt (`22:00-24:00` am einen, `00:00-01:00` am
+nächsten Tag). Die Ausgabe von `get_schedule` lässt sich unverändert an `set_schedule`
+übergeben, etwa um einen Plan auf ein anderes Thermostat zu kopieren.
+
+Der vorherige Plan kommt als `previous.<device_id>` zurück und steht im Log. Zurückspielen
+geht, indem man `sicherung.previous.<device_id>.schedule` wieder an `set_schedule` übergibt.
+Komfort- und Eco-Temperatur ändern diese Aktionen nicht.
 
 ## Fehlerbehebung
 

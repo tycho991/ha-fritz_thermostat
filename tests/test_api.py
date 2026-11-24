@@ -7,13 +7,17 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.fritzbox_thermostat_presets.api import (
     FritzAuthError,
+    FritzConnectionError,
+    FritzRequestError,
     FritzSmartHomeApi,
     _solve_pbkdf2_challenge,
 )
 
-from .conftest import THERMOSTAT, UID
+from .conftest import THERMOSTAT, UID, load_unit_config
 
 LOGIN_URL = "http://fritz.box/login_sid.lua?version=2"
+UNIT_URL = "http://fritz.box/api/v0/smarthome/configuration/units/12345%200000001-1"
+SID_XML = "<SessionInfo><SID>abcdef0123456789</SID></SessionInfo>"
 CHALLENGE_XML = (
     "<SessionInfo><SID>0000000000000000</SID><Challenge>2$10000$5A1711$2000$5A1722</Challenge></SessionInfo>"
 )
@@ -60,3 +64,56 @@ async def test_set_temperature_payload(hass: HomeAssistant, aioclient_mock: Aioh
     assert aioclient_mock.mock_calls[-1][2] == {
         "interfaces": {"thermostatInterface": {"comfortTemperature": {"mode": "temperature", "celsius": 21.5}}}
     }
+
+
+def _logged_in(aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(LOGIN_URL, text=CHALLENGE_XML)
+    aioclient_mock.post(LOGIN_URL, text=SID_XML)
+
+
+async def test_bad_request_raises_request_error(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL, status=400, text='{"errors":["invalid timer"]}')
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzRequestError) as excinfo:
+        await api.set_weekly_timer(UID, [])
+
+    assert isinstance(excinfo.value, FritzConnectionError)
+    assert excinfo.value.status == 400
+    assert excinfo.value.body == '{"errors":["invalid timer"]}'
+
+
+async def test_server_error_is_no_request_error(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.get(UNIT_URL, status=500, text="boom")
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError) as excinfo:
+        await api.get_unit_config(UID)
+    assert not isinstance(excinfo.value, FritzRequestError)
+
+
+async def test_get_unit_config(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.get(UNIT_URL, json=load_unit_config())
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    config = await api.get_unit_config(UID)
+
+    assert config == load_unit_config()
+    assert config["timer"]["timerMode"] == "weekly"
+
+
+async def test_set_weekly_timer_payload(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL)
+    entries = [{"time": 360, "temperaturePreset": "comfort"}, {"time": 480, "temperaturePreset": "reduced"}]
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    await api.set_weekly_timer(UID, entries)
+
+    method, url, payload, _ = aioclient_mock.mock_calls[-1]
+    assert method == "PUT"
+    assert str(url) == UNIT_URL
+    assert payload == {"timer": {"timerMode": "weekly", "weekly": entries}}

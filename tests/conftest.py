@@ -1,6 +1,9 @@
 """Shared fixtures."""
 
 from collections.abc import Generator
+import json
+from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -11,6 +14,14 @@ from custom_components.fritzbox_thermostat_presets.const import DOMAIN
 
 UID = "12345 0000001-1"
 CONFIG = {CONF_HOST: "fritz.box", CONF_USERNAME: "homeassistant", CONF_PASSWORD: "secret"}
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load_unit_config() -> dict[str, Any]:
+    """Unit configuration (incl. timer) as returned by configuration/units/{UID}."""
+    return json.loads((FIXTURES / "thermostat_config.json").read_text(encoding="utf-8"))
+
 
 THERMOSTAT = {
     "UID": UID,
@@ -40,6 +51,7 @@ def mock_api() -> Generator[AsyncMock]:
     ):
         api = api_cls.return_value
         api.get_thermostats.return_value = {UID: THERMOSTAT}
+        api.get_unit_config.side_effect = lambda uid: load_unit_config()
         yield api
 
 

@@ -26,7 +26,7 @@ async def async_setup_entry(
     entry: ThermostatPresetsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.presets
     async_add_entities(
         ThermostatPresetNumber(coordinator, uid, translation_key, api_key)
         for uid in coordinator.data

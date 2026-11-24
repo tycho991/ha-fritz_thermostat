@@ -48,6 +48,61 @@
     },
     "set_failed": {
       "message": "Temperatur konnte nicht gesetzt werden: {error}"
+    },
+    "no_thermostats": {
+      "message": "Das Ziel enthält keinen Heizkörperregler dieser Integration."
+    },
+    "invalid_schedule": {
+      "message": "Der Zeitplan muss die Wochentage monday bis sunday mit je einer Liste von Fenstern enthalten."
+    },
+    "missing_day": {
+      "message": "Im Zeitplan fehlt der Wochentag {day}. Für einen Tag ohne Komfort eine leere Liste angeben."
+    },
+    "unknown_day": {
+      "message": "Unbekannter Wochentag {day}. Erlaubt sind monday, tuesday, wednesday, thursday, friday, saturday, sunday."
+    },
+    "invalid_window": {
+      "message": "Ungültiges Fenster {window} am {day}. Erwartet wird HH:MM-HH:MM mit unterschiedlichem Beginn und Ende, z. B. 06:00-08:00."
+    },
+    "not_on_grid": {
+      "message": "Fenster {window} am {day}: Zeiten müssen im 15-Minuten-Raster liegen (:00, :15, :30, :45)."
+    },
+    "overlapping_windows": {
+      "message": "Fenster {window} am {day} überschneidet sich mit einem anderen Fenster."
+    },
+    "too_many_switches": {
+      "message": "Zu viele Wechsel am {day}: Die Fritzbox erlaubt pro Tag höchstens 4 Wechsel auf Komfort und 4 auf Eco."
+    },
+    "no_comfort": {
+      "message": "Der Zeitplan enthält kein Komfort-Fenster. Einen Plan nur mit Eco-Temperatur nimmt die Fritzbox nicht an."
+    },
+    "invalid_timer": {
+      "message": "Ungültiger Timer: {detail}"
+    },
+    "schedule_missing_rights": {
+      "message": "Zugriff verweigert für {thermostats}. Der Fritzbox-Benutzer benötigt das Recht 'FRITZ!Box Einstellungen', um den Zeitplan zu ändern."
+    },
+    "get_schedule_failed": {
+      "message": "Zeitplan konnte nicht gelesen werden: {errors}"
+    },
+    "set_schedule_failed": {
+      "message": "Zeitplan konnte nicht gesetzt werden: {errors}. Die vorherigen Pläne stehen im Home-Assistant-Log."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Zeitplan lesen",
+      "description": "Liest den Wochenplan von FRITZ!DECT-Heizkörperreglern aus der Fritzbox. Liefert die Komfort-Fenster je Wochentag; den Rest der Woche gilt die Eco-Temperatur."
+    },
+    "set_schedule": {
+      "name": "Zeitplan setzen",
+      "description": "Ersetzt den kompletten Wochenplan von FRITZ!DECT-Heizkörperreglern auf der Fritzbox und aktiviert ihn. Liefert den vorherigen Plan zurück.",
+      "fields": {
+        "schedule": {
+          "name": "Zeitplan",
+          "description": "Komfort-Fenster je Wochentag (monday bis sunday, alle Pflicht), z. B. [\"06:00-08:00\", \"17:00-22:00\"]. 15-Minuten-Raster, höchstens 4 Fenster pro Tag, eine leere Liste bedeutet ganztags Eco. Ein Fenster, dessen Ende vor dem Beginn liegt, reicht in den Folgetag."
+        }
+      }
     }
   }
 }

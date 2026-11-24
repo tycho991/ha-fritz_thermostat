@@ -4,12 +4,22 @@ from __future__ import annotations
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
 from .api import FritzSmartHomeApi
-from .coordinator import ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator
+from .const import DOMAIN
+from .coordinator import RuntimeData, ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator
+from .services import async_setup_services
 
 PLATFORMS = [Platform.NUMBER]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigEntry) -> bool:
@@ -19,10 +29,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
         entry.data[CONF_USERNAME],
         entry.data[CONF_PASSWORD],
     )
-    coordinator = ThermostatPresetsCoordinator(hass, entry, api)
-    await coordinator.async_config_entry_first_refresh()
+    presets = ThermostatPresetsCoordinator(hass, entry, api)
+    await presets.async_config_entry_first_refresh()
 
-    entry.runtime_data = coordinator
+    # Timer data is optional for comfort/eco: a failure here must not block the setup
+    schedule = ScheduleCoordinator(hass, entry, presets)
+    await schedule.async_refresh()
+    # A coordinator only polls while it has listeners; no entity uses the timer data yet
+    entry.async_on_unload(schedule.async_add_listener(lambda: None))
+
+    entry.runtime_data = RuntimeData(presets=presets, schedule=schedule)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

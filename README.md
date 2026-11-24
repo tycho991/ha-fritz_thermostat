@@ -28,6 +28,7 @@ from dashboards, scripts and automations.
 
 - Two entities per thermostat: **Comfort temperature** and **Eco temperature**
   (8–28 °C, 0.5 °C steps)
+- Actions to **read and replace the weekly schedule** stored on the Fritzbox
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -140,6 +141,73 @@ automation:
         data:
           value: 21.5
 ```
+
+### Weekly schedule
+
+The weekly schedule of a thermostat is stored on the Fritzbox and keeps running when
+Home Assistant is off. Two actions read and replace it. As target you can use a thermostat
+device, an area or any entity of the thermostat (e.g. its comfort temperature).
+
+A schedule lists the **comfort windows** per weekday; the rest of the week uses the eco
+temperature:
+
+```yaml
+action: fritzbox_thermostat_presets.get_schedule
+target:
+  entity_id: number.living_room_comfort_temperature
+response_variable: plan
+```
+
+```yaml
+# Response
+thermostats:
+  <device_id>:
+    name: Living room
+    enabled: true          # false if the schedule is switched off in the Fritzbox
+    schedule:
+      monday: ["06:00-08:00", "17:00-22:00"]
+      tuesday: ["06:00-08:00", "17:00-22:00"]
+      wednesday: ["06:00-08:00", "17:00-22:00"]
+      thursday: ["06:00-08:00", "17:00-22:00"]
+      friday: ["06:00-08:00", "15:00-23:00"]
+      saturday: ["08:00-23:00"]
+      sunday: ["08:00-22:00"]
+```
+
+`set_schedule` replaces the complete schedule of every target and switches the schedule on:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: living_room
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "22:00-01:00"]   # until 01:00 on Saturday
+    saturday: ["08:00-23:00"]
+    sunday: []                               # eco all day
+response_variable: backup
+```
+
+Rules (checked before anything is sent to the Fritzbox):
+
+- All seven weekdays are required; an empty list means eco all day.
+- Times in 15-minute steps, format `HH:MM-HH:MM`, `24:00` is allowed as end.
+- A window that ends before it starts continues into the next day (Sunday into Monday).
+- Windows must not overlap; touching windows are joined.
+- At most 4 changes to comfort and 4 changes to eco per day.
+- At least one comfort window per week.
+
+When reading, windows are split at midnight (`22:00-24:00` on one day, `00:00-01:00` on the
+next). The output of `get_schedule` can be passed to `set_schedule` unchanged, e.g. to copy a
+schedule to another thermostat.
+
+The previous schedule is returned as `previous.<device_id>` and written to the log, so you can
+restore it by passing `backup.previous.<device_id>.schedule` to `set_schedule` again.
+Comfort and eco temperatures are not changed by these actions.
 
 ## Troubleshooting
 

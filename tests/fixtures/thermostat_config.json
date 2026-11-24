@@ -1,0 +1,136 @@
+{
+  "UID": "12345 0000001-1",
+  "ain": "12345 0000001",
+  "name": "Living room",
+  "unitType": "avmThermostat",
+  "interfaces": {
+    "thermostatInterface": {
+      "comfortTemperature": {
+        "mode": "temperature",
+        "celsius": 22.0
+      },
+      "reducedTemperature": {
+        "mode": "temperature",
+        "celsius": 19.0
+      },
+      "holidayPeriods": {
+        "temperature": {
+          "mode": "temperature",
+          "celsius": 16.0
+        },
+        "periods": [
+          {
+            "startTime": 510240,
+            "endTime": 2880
+          }
+        ]
+      },
+      "summerPeriod": {
+        "enabled": false,
+        "startTime": 172800,
+        "endTime": 391680
+      }
+    }
+  },
+  "timer": {
+    "timerMode": "weekly",
+    "weekly": [
+      {
+        "time": 360,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 480,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 1020,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 1320,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 1800,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 1920,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 2460,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 2760,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 3240,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 3360,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 3900,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 4200,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 4680,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 4800,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 5340,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 5640,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 6120,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 6240,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 6660,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 7140,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 7680,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 8580,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 9120,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 9960,
+        "temperaturePreset": "reduced"
+      }
+    ]
+  }
+}

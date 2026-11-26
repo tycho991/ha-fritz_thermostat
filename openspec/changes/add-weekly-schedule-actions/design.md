@@ -44,7 +44,8 @@ Neue Option `--put UID --json DATEI` sendet die Datei unverändert als `PUT` und
 
 - `get_unit_config(uid)` → `GET configuration/units/{uid}`.
 - `set_weekly_timer(uid, entries)` → `PUT` mit genau `{"timer": {"timerMode": "weekly", "weekly": entries}}`.
-- Neue Ausnahme `FritzRequestError(FritzConnectionError)` mit `status` und `body` für HTTP 4xx außer 401/403. Sie erbt von `FritzConnectionError`, damit sich Coordinator und Entitäten aus Upstream unverändert verhalten. Die Aktionen können damit aber den Fehlertext der Box zeigen.
+- Neue Ausnahme `FritzRequestError(FritzConnectionError)` mit `status` und `body` für HTTP 4xx, die kein Zugriffsfehler sind. Sie erbt von `FritzConnectionError`, damit sich Coordinator und Entitäten aus Upstream unverändert verhalten. Die Aktionen können damit aber den Fehlertext der Box zeigen. `detail` bereitet das dokumentierte Fehlerformat `{"errors": [{code, field, message}]}` als `message (field)` auf und fällt sonst auf den Rohtext zurück.
+- Zugriffsfehler sind 401/403 **und HTTP 400 mit Fehlercode 3001**. Laut anderen Projekten meldet die Box eine abgelaufene SID und fehlende Rechte so. Beide Fälle führen wie bisher zu einem erneuten Login und danach zu `FritzAuthError`. Das behebt nebenbei, dass sich die Integration nach einem Neustart der Box nicht neu anmelden würde (siehe `docs/fritzbox-timer-notes.md`).
 
 ### 4. `schedule.py`: Modell auf dem Wochenkreis
 
@@ -92,5 +93,5 @@ Die Installation über eine bestehende Upstream-0.1.3 ist ohne Migration möglic
 
 ## Open Questions
 
-- **Fritzbox-Gruppen:** Ob Heizkörperregler des Nutzers in Gruppen stecken und wo dann der Timer liegt, zeigt die Erkundung. Ohne Gruppen ändert sich an diesem Change nichts. Mit Gruppen folgt ein eigener Change. Bis dahin erscheint der Fehler der Box als Meldung.
-- **Format der Fehlerantwort der Box** (JSON oder Text): beeinflusst nur die Aufbereitung der Meldung, nicht die Spec.
+- **Fritzbox-Gruppen:** Laut API-Spec hat eine Gruppe eine eigene Unit mit eigenem `timer`. Ein Schreibzugriff auf die Schnittstelle eines Mitglieds wirkt auf alle Mitglieder. Ob das auch für den Timer gilt, ist nicht dokumentiert. Ob Heizkörperregler des Nutzers in Gruppen stecken, zeigt die Erkundung. Ohne Gruppen ändert sich an diesem Change nichts. Mit Gruppen folgt ein eigener Change. Bis dahin erscheint der Fehler der Box als Meldung.
+- **Format der Fehlerantwort der Box:** laut Spec JSON mit `errors[]`, HTTP-Statuscodes sind nicht dokumentiert. Umgesetzt ist die Aufbereitung aus Entscheidung 3. Die Erkundung bestätigt das Format an der eigenen Box.

@@ -3,7 +3,7 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker, AiohttpClientMockResponse
 
 from custom_components.fritzbox_thermostat_presets.api import (
     FritzAuthError,
@@ -82,6 +82,61 @@ async def test_bad_request_raises_request_error(hass: HomeAssistant, aioclient_m
     assert isinstance(excinfo.value, FritzConnectionError)
     assert excinfo.value.status == 400
     assert excinfo.value.body == '{"errors":["invalid timer"]}'
+
+
+async def test_error_detail_uses_documented_error_body(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    _logged_in(aioclient_mock)
+    body = (
+        '{"errors":[{"code":1009,"field":"holidayPeriods->temperature","message":"[MISSING] provide a temperature"},'
+        '{"code":2004}]}'
+    )
+    aioclient_mock.put(UNIT_URL, status=400, text=body)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzRequestError) as excinfo:
+        await api.set_weekly_timer(UID, [])
+
+    assert excinfo.value.detail == "[MISSING] provide a temperature (holidayPeriods->temperature); error 2004"
+
+
+async def test_error_detail_falls_back_to_body(hass: HomeAssistant) -> None:
+    assert FritzRequestError("PUT", "x", 400, " not json \n").detail == "not json"
+    assert FritzRequestError("PUT", "x", 400, '{"errors": "odd"}').detail == '{"errors": "odd"}'
+
+
+NO_PERMISSION = '{"errors":[{"code":3001,"message":"no permission"}]}'
+
+
+async def test_no_permission_400_logs_in_again(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """An expired SID is reported as HTTP 400 with code 3001: log in again and retry once."""
+    _logged_in(aioclient_mock)
+    responses = iter([(400, NO_PERMISSION), (200, '{"timer": {}}')])
+
+    async def respond(method, url, data):  # noqa: ANN001, ANN202
+        status, text = next(responses)
+        return AiohttpClientMockResponse(method, url, status=status, text=text)
+
+    aioclient_mock.get(UNIT_URL, side_effect=respond)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    assert await api.get_unit_config(UID) == {"timer": {}}
+    logins = [call for call in aioclient_mock.mock_calls if call[0] == "POST"]
+    assert len(logins) == 2
+
+
+@pytest.mark.parametrize(("status", "text"), [(400, NO_PERMISSION), (403, "")])
+async def test_access_denied_after_relogin_raises_auth_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, status: int, text: str
+) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL, status=status, text=text)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzAuthError):
+        await api.set_weekly_timer(UID, [])
+    assert len([call for call in aioclient_mock.mock_calls if call[0] == "PUT"]) == 2
 
 
 async def test_server_error_is_no_request_error(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

@@ -152,10 +152,10 @@ def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermos
 
 def _describe(err: FritzError) -> str:
     if isinstance(err, FritzRequestError):
-        body = err.body.strip()
-        if len(body) > MAX_ERROR_BODY:
-            body = body[:MAX_ERROR_BODY] + "…"
-        return f"HTTP {err.status}: {body}" if body else f"HTTP {err.status}"
+        detail = err.detail
+        if len(detail) > MAX_ERROR_BODY:
+            detail = detail[:MAX_ERROR_BODY] + "…"
+        return f"HTTP {err.status}: {detail}" if detail else f"HTTP {err.status}"
     return str(err)
 
 

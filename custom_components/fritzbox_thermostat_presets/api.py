@@ -13,6 +13,9 @@ import aiohttp
 
 INVALID_SID = "0000000000000000"
 TIMEOUT = aiohttp.ClientTimeout(total=10)
+# REST API error code "no permission / not enough rights". Reported to come with HTTP 400
+# for an expired SID and for missing rights alike, instead of 401/403.
+ERROR_NO_PERMISSION = 3001
 
 
 class FritzError(Exception):
@@ -28,12 +31,41 @@ class FritzAuthError(FritzError):
 
 
 class FritzRequestError(FritzConnectionError):
-    """The FRITZ!Box rejected a request (HTTP 4xx other than 401/403), e.g. an invalid timer."""
+    """The FRITZ!Box rejected a request (HTTP 4xx, not access denied), e.g. an invalid timer."""
 
     def __init__(self, method: str, path: str, status: int, body: str) -> None:
         super().__init__(f"{method} {path} failed: HTTP {status} {body}")
         self.status = status
         self.body = body
+
+    @property
+    def detail(self) -> str:
+        """Messages of the documented error body {"errors": [{code, field, message}]}, else the raw body."""
+        messages = []
+        for error in _errors(self.body):
+            if isinstance(error, dict):
+                message = str(error.get("message") or f"error {error.get('code')}")
+                messages.append(f"{message} ({error['field']})" if error.get("field") else message)
+            else:
+                messages.append(str(error))
+        return "; ".join(messages) or self.body.strip()
+
+
+def _errors(body: str) -> list[Any]:
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return []
+    errors = data.get("errors") if isinstance(data, dict) else None
+    return errors if isinstance(errors, list) else []
+
+
+def _is_access_denied(status: int, body: str) -> bool:
+    if status in (401, 403):
+        return True
+    return status == 400 and any(
+        isinstance(error, dict) and error.get("code") == ERROR_NO_PERMISSION for error in _errors(body)
+    )
 
 
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:
@@ -84,20 +116,21 @@ class FritzSmartHomeApi:
         headers = {"Authorization": f"AVM-SID {self._sid}"}
         try:
             async with self._session.request(method, url, json=payload, headers=headers, timeout=TIMEOUT) as resp:
-                if resp.status in (401, 403):
-                    # SID expired or user lacks rights: log in again once
-                    self._sid = None
-                    if retry:
-                        return await self._request(method, path, payload, retry=False)
-                    raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
-                if 400 <= resp.status < 500:
-                    raise FritzRequestError(method, path, resp.status, await resp.text())
-                if resp.status >= 400:
-                    raise FritzConnectionError(f"{method} {path} failed: HTTP {resp.status} {await resp.text()}")
+                status = resp.status
                 text = await resp.text()
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FritzConnectionError(str(err)) from err
 
+        if _is_access_denied(status, text):
+            # SID expired or user lacks rights: log in again once
+            self._sid = None
+            if retry:
+                return await self._request(method, path, payload, retry=False)
+            raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
+        if 400 <= status < 500:
+            raise FritzRequestError(method, path, status, text)
+        if status >= 400:
+            raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
         return json.loads(text) if text else None
 
     async def get_thermostats(self) -> dict[str, dict[str, Any]]:

@@ -255,7 +255,7 @@ async def test_set_schedule_rejected_by_box(hass: HomeAssistant, box: FakeBox, m
         await call(hass, "set_schedule", {"device_id": device_id(hass, "12345 0000001"), "schedule": PLAN})
 
     assert excinfo.value.translation_key == "set_schedule_failed"
-    assert excinfo.value.translation_placeholders["errors"] == 'Living room: HTTP 400: {"errors":["invalid timer"]}'
+    assert excinfo.value.translation_placeholders["errors"] == "Living room: HTTP 400: invalid timer"
 
 
 async def test_set_schedule_missing_rights(hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock) -> None:

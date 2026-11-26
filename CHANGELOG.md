@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   REST API rules before sending and the previous schedule as response and in the log.
 - Unit configurations (incl. weekly timer) are polled every 10 minutes and included in the diagnostics.
 
+### Fixed
+
+- Log in again when the Fritzbox answers HTTP 400 with error code 3001 ("no permission"), which
+  it reportedly uses for an expired session instead of 401/403, e.g. after a Fritzbox restart.
+- Show the error messages of the Fritzbox instead of the raw JSON response.
+
 ## [0.1.3] - 2026-11-09
 
 ### Changed

@@ -1,5 +1,18 @@
 {
   "entity": {
+    "binary_sensor": {
+      "holiday_active": {
+        "default": "mdi:airplane",
+        "state": {
+          "off": "mdi:airplane-off"
+        }
+      }
+    },
+    "number": {
+      "holiday_temperature": {
+        "default": "mdi:thermometer-chevron-down"
+      }
+    },
     "sensor": {
       "schedule": {
         "default": "mdi:calendar-clock",
@@ -23,6 +36,18 @@
     },
     "set_schedule": {
       "service": "mdi:calendar-edit"
+    },
+    "set_holiday": {
+      "service": "mdi:airplane-plus"
+    },
+    "start_absence": {
+      "service": "mdi:airplane-takeoff"
+    },
+    "end_absence": {
+      "service": "mdi:airplane-landing"
+    },
+    "clear_holidays": {
+      "service": "mdi:airplane-remove"
     }
   }
 }

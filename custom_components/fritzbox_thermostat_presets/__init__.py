@@ -15,16 +15,19 @@ from .coordinator import (
     ScheduleCoordinator,
     ThermostatPresetsConfigEntry,
     ThermostatPresetsCoordinator,
+    holiday_store,
     schedule_store,
 )
+from .holiday_services import async_setup_holiday_services
 from .services import async_setup_services
 
-PLATFORMS = [Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
+    async_setup_holiday_services(hass)
     return True
 
 
@@ -56,8 +59,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ThermostatPresetsConfig
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigEntry) -> None:
-    """Delete the remembered schedules of the entry."""
+    """Delete the remembered schedules and holiday data of the entry."""
     await schedule_store(hass, entry.entry_id).async_remove()
+    await holiday_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(

@@ -6,13 +6,13 @@ from homeassistant.components.number import NumberDeviceClass, NumberEntity
 from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import FritzAuthError, FritzError
+from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN, MAX_TEMPERATURE, MIN_TEMPERATURE, TEMPERATURE_STEP
-from .coordinator import ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator
+from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator, holiday_config
+from .entity import ScheduleEntity, thermostat_device_info
 
 # translation_key -> field in thermostatInterface
 TEMPERATURE_KEYS = {
@@ -32,6 +32,7 @@ async def async_setup_entry(
         for uid in coordinator.data
         for translation_key, api_key in TEMPERATURE_KEYS.items()
     )
+    async_add_entities(HolidayTemperatureNumber(entry.runtime_data.schedule, uid) for uid in coordinator.data)
 
 
 class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], NumberEntity):
@@ -50,12 +51,7 @@ class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], Nu
         self._attr_translation_key = translation_key
         self._attr_unique_id = f"{uid}_{translation_key}"
 
-        unit = coordinator.data[uid]
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unit.get("ain", uid))},
-            name=unit.get("name", uid),
-            manufacturer="AVM",
-        )
+        self._attr_device_info = thermostat_device_info(coordinator.data[uid], uid)
 
     @property
     def available(self) -> bool:
@@ -81,3 +77,49 @@ class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], Nu
                 translation_placeholders={"error": str(err)},
             ) from err
         await self.coordinator.async_request_refresh()
+
+
+class HolidayTemperatureNumber(ScheduleEntity, NumberEntity):
+    """Shared temperature of all holiday periods; without periods the temperature for the next holiday."""
+
+    _attr_device_class = NumberDeviceClass.TEMPERATURE
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_native_min_value = MIN_TEMPERATURE
+    _attr_native_max_value = MAX_TEMPERATURE
+    _attr_native_step = TEMPERATURE_STEP
+
+    def __init__(self, coordinator: ScheduleCoordinator, uid: str) -> None:
+        super().__init__(coordinator, uid, "holiday_temperature")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.holiday_temperature(self._uid)
+
+    async def async_set_native_value(self, value: float) -> None:
+        api = self.coordinator.presets.api
+        async with self.coordinator.holiday_lock:
+            try:
+                # Read live and send the periods along unchanged
+                periods = holiday_config(await api.get_unit_config(self._uid)).get("periods") or []
+                if periods:
+                    entries = [{"startTime": period["startTime"], "endTime": period["endTime"]} for period in periods]
+                    await api.set_holiday_periods(self._uid, entries, value)
+            except FritzAuthError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="holiday_missing_rights",
+                    translation_placeholders={"thermostats": self.thermostat_name},
+                ) from err
+            except FritzError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="holiday_temperature_failed",
+                    translation_placeholders={"thermostat": self.thermostat_name, "error": describe_error(err)},
+                ) from err
+            # Without periods the box would drop the temperature: only remember it for the next holiday
+            await self.coordinator.async_remember_holidays(self._uid, temperature=value)
+        if periods:
+            await self.coordinator.async_refresh()
+        else:
+            self.async_write_ha_state()

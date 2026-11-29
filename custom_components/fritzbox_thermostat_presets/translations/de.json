@@ -33,12 +33,28 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "holiday_active": {
+        "name": "Urlaub aktiv",
+        "state_attributes": {
+          "periods": {
+            "name": "Urlaubszeiträume"
+          },
+          "temperature": {
+            "name": "Urlaubstemperatur"
+          }
+        }
+      }
+    },
     "number": {
       "comfort_temperature": {
         "name": "Komfort-Temperatur"
       },
       "eco_temperature": {
         "name": "Eco-Temperatur"
+      },
+      "holiday_temperature": {
+        "name": "Urlaubstemperatur"
       }
     },
     "sensor": {
@@ -126,6 +142,48 @@
     },
     "switch_schedule_failed": {
       "message": "Der Zeitplan von {thermostat} konnte nicht geschaltet werden: {error}"
+    },
+    "holiday_not_on_hour": {
+      "message": "{time} ist keine volle Stunde. Die Fritzbox speichert Urlaube nur von und bis zu vollen Stunden."
+    },
+    "holiday_end_before_start": {
+      "message": "Der Urlaub endet ({end}) vor seinem Beginn ({start})."
+    },
+    "holiday_end_in_past": {
+      "message": "Das Urlaubsende {end} liegt nicht in der Zukunft."
+    },
+    "holiday_too_long": {
+      "message": "Der Urlaub von {start} bis {end} dauert ein Jahr oder länger. Die Fritzbox speichert Urlaube ohne Jahreszahl."
+    },
+    "holiday_too_far": {
+      "message": "Der Urlaub beginnt mehr als ein Jahr in der Zukunft ({start}). Die Fritzbox speichert Urlaube ohne Jahreszahl."
+    },
+    "holiday_invalid_temperature": {
+      "message": "Ungültige Urlaubstemperatur {temperature} °C: erlaubt sind 8 bis 28 °C in 0,5er-Schritten."
+    },
+    "holiday_too_many": {
+      "message": "{thermostat} hätte mehr als {count} Urlaubszeiträume."
+    },
+    "holiday_overlap": {
+      "message": "Urlaubszeiträume von {thermostat} überschneiden sich: {first} und {second}."
+    },
+    "holiday_summer_overlap": {
+      "message": "Der Urlaub {period} von {thermostat} überschneidet seinen Sommerzeitraum."
+    },
+    "holiday_temperature_required": {
+      "message": "Für {thermostat} ist noch keine Urlaubstemperatur bekannt. Bitte eine Temperatur angeben."
+    },
+    "holiday_no_period_on": {
+      "message": "Bei keinem Ziel-Thermostat beginnt am {date} ein Urlaub."
+    },
+    "holiday_missing_rights": {
+      "message": "Zugriff verweigert für {thermostats}. Der Fritzbox-Benutzer braucht das Recht 'FRITZ!Box Einstellungen', um Urlaube zu ändern."
+    },
+    "set_holiday_failed": {
+      "message": "Urlaube konnten nicht geändert werden: {errors}. Die vorherigen Urlaubszeiträume stehen im Home-Assistant-Log."
+    },
+    "holiday_temperature_failed": {
+      "message": "Urlaubstemperatur von {thermostat} konnte nicht gesetzt werden: {error}"
     }
   },
   "services": {
@@ -140,6 +198,52 @@
         "schedule": {
           "name": "Zeitplan",
           "description": "Komfort-Fenster je Wochentag (monday bis sunday, alle Pflicht), z. B. [\"06:00-08:00\", \"17:00-22:00\"]. 15-Minuten-Raster, höchstens 4 Fenster pro Tag, eine leere Liste bedeutet ganztags Eco. Ein Fenster, dessen Ende vor dem Beginn liegt, reicht in den Folgetag."
+        }
+      }
+    },
+    "set_holiday": {
+      "name": "Urlaub setzen",
+      "description": "Fügt FRITZ!DECT-Heizkörperreglern einen Urlaubszeitraum hinzu. Die Fritzbox führt ihn auch ohne Home Assistant aus und hält das Thermostat auf der Urlaubstemperatur.",
+      "fields": {
+        "start": {
+          "name": "Beginn",
+          "description": "Beginn des Urlaubs, zur vollen Stunde."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Ende des Urlaubs, zur vollen Stunde. Ein Datum ohne Uhrzeit gilt bis zum Ende dieses Tages."
+        },
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Urlaubstemperatur für alle Zeiträume des Thermostats. Ohne Angabe gilt die auf der Fritzbox hinterlegte oder die zuletzt bekannte."
+        }
+      }
+    },
+    "start_absence": {
+      "name": "Abwesenheit starten",
+      "description": "Urlaub ab der aktuellen vollen Stunde. Läuft schon ein Urlaub, wird stattdessen sein Ende verschoben.",
+      "fields": {
+        "until": {
+          "name": "Bis",
+          "description": "Ende der Abwesenheit, zur vollen Stunde. Ein Datum ohne Uhrzeit gilt bis zum Ende dieses Tages."
+        },
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Urlaubstemperatur für alle Zeiträume des Thermostats. Ohne Angabe gilt die auf der Fritzbox hinterlegte oder die zuletzt bekannte."
+        }
+      }
+    },
+    "end_absence": {
+      "name": "Abwesenheit beenden",
+      "description": "Entfernt den laufenden Urlaubszeitraum, z. B. bei früherer Rückkehr. Andere Zeiträume bleiben."
+    },
+    "clear_holidays": {
+      "name": "Urlaube löschen",
+      "description": "Löscht alle Urlaubszeiträume oder die Zeiträume, die an einem Tag beginnen.",
+      "fields": {
+        "start": {
+          "name": "Beginn",
+          "description": "Nur Zeiträume löschen, die an diesem Tag beginnen."
         }
       }
     }

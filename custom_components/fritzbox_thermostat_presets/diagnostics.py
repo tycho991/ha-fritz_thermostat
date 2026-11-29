@@ -22,4 +22,5 @@ async def async_get_config_entry_diagnostics(
         "groups": entry.runtime_data.presets.groups,
         "unit_configurations": entry.runtime_data.schedule.data,
         "remembered_schedules": entry.runtime_data.schedule.remembered,
+        "holidays": entry.runtime_data.schedule.holidays,
     }

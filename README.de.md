@@ -24,6 +24,8 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
   (8–28 °C, 0,5-°C-Schritte)
 - Aktionen zum **Lesen und Ersetzen des Wochenplans**, der auf der Fritzbox gespeichert ist
 - Sensor **Zeitplan** (aktuelle Phase, Plan, nächster Wechsel) und Schalter **Zeitplan aktiv**
+- **Urlaub und Abwesenheit** mit Aktionen, Binary Sensor **Urlaub aktiv** und Entität
+  **Urlaubstemperatur**; beendete Urlaube werden automatisch gelöscht
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -87,11 +89,14 @@ Jedes Thermostat erscheint als Gerät mit zwei Entitäten im Bereich **Konfigura
 | `number.<thermostat>_eco_temperatur` | Eco-Temperatur (Absenkzeiten im Zeitplan) |
 | `sensor.<thermostat>_zeitplan` | Aktuelle Phase des Wochenplans: Komfort, Absenkung oder Aus |
 | `switch.<thermostat>_zeitplan_aktiv` | Schaltet den Wochenplan ein oder aus |
+| `binary_sensor.<thermostat>_urlaub_aktiv` | An, solange ein Urlaubszeitraum der Fritzbox läuft |
+| `number.<thermostat>_urlaubstemperatur` | Urlaubstemperatur für alle Urlaubszeiträume |
 
 Die Entitäts-IDs hängen vom Namen des Thermostats und von der Sprache ab, die Home Assistant
 bei der Einrichtung hatte. Mit englischer Oberfläche heißen sie z. B.
 `number.wohnzimmer_comfort_temperature`, `number.wohnzimmer_eco_temperature`,
-`sensor.wohnzimmer_schedule` und `switch.wohnzimmer_schedule_active`.
+`sensor.wohnzimmer_schedule`, `switch.wohnzimmer_schedule_active`,
+`binary_sensor.wohnzimmer_holiday_active` und `number.wohnzimmer_holiday_temperature`.
 
 ### Dashboard-Karte
 
@@ -250,6 +255,88 @@ Einschränkungen:
   berücksichtigt er nicht.
 - Die Phase wird in der Zeitzone von Home Assistant berechnet. Sie muss mit der Zeitzone der
   Fritzbox übereinstimmen.
+
+### Urlaub und Abwesenheit
+
+Die Fritzbox speichert je Thermostat bis zu 4 Urlaubszeiträume und führt sie selbst aus, auch
+wenn Home Assistant nicht läuft: Während eines Urlaubs hält das Thermostat die
+Urlaubstemperatur statt des Wochenplans. Vier Aktionen ändern diese Zeiträume; wie die
+Wochenplan-Aktionen nehmen sie Geräte, Bereiche oder Entitäten als Ziel und ändern jedes
+Thermostat für sich.
+
+| Aktion | Wirkung |
+|---|---|
+| `set_holiday` | Fügt einen Zeitraum von `start` bis `end` hinzu, optional mit `temperature` |
+| `start_absence` | Urlaub ab der aktuellen vollen Stunde bis `until` (Zeitpunkt oder Datum); läuft schon ein Urlaub, wird stattdessen sein Ende verschoben |
+| `end_absence` | Entfernt den laufenden Zeitraum, z. B. bei früherer Rückkehr; andere Zeiträume bleiben |
+| `clear_holidays` | Löscht alle Zeiträume oder nur die, die am Datum `start` beginnen |
+
+Beginn und Ende sind volle Stunden. Ein Datum ohne Uhrzeit gilt bis zum Ende dieses Tages,
+`end: "2027-01-03"` also bis 4. Januar 00:00.
+
+```yaml
+# Alle fahren in den Urlaub: abwesend bis einschließlich 28. Dezember
+action: fritzbox_thermostat_presets.start_absence
+target:
+  area_id: wohnung
+data:
+  until: "2026-12-28"
+  temperature: 16
+```
+
+```yaml
+# Früher zurück
+action: fritzbox_thermostat_presets.end_absence
+target:
+  area_id: wohnung
+```
+
+```yaml
+action: fritzbox_thermostat_presets.set_holiday
+target:
+  entity_id: number.wohnzimmer_komfort_temperatur
+data:
+  start: "2026-12-20 08:00:00"
+  end: "2027-01-03"
+```
+
+**Urlaubstemperatur:** Die Fritzbox kennt je Thermostat eine Urlaubstemperatur für alle seine
+Zeiträume. `temperature` setzt sie; ohne Angabe bleibt die auf der Fritzbox hinterlegte. Die
+Fritzbox vergisst die Temperatur, sobald ein Thermostat keine Zeiträume mehr hat. Home Assistant
+merkt sich deshalb die letzte und nutzt sie für den nächsten Urlaub. Der allererste Urlaub eines
+Thermostats braucht eine Temperatur.
+
+**Prüfung vor dem Senden:** Die Aktionen lehnen ab, ohne etwas zu schreiben: einen fünften
+Zeitraum, sich überschneidende Zeiträume, einen Zeitraum im aktiven Sommerzeitraum des
+Thermostats, Beginn oder Ende nicht zur vollen Stunde, ein Ende, das nicht in der Zukunft
+liegt, Zeiträume von einem Jahr oder länger oder mit Beginn mehr als ein Jahr voraus und
+Temperaturen außerhalb von 8–28 °C oder nicht in 0,5er-Schritten. Verletzt eines von mehreren
+Zielen eine Regel, wird kein Thermostat geändert. Die vorherigen Zeiträume stehen im Log.
+
+**Beendete Zeiträume werden gelöscht:** Die Fritzbox speichert Urlaube ohne Jahreszahl und
+löscht sie nach dem Ende nicht, der Weihnachtsurlaub vom letzten Jahr würde also erneut
+greifen. Home Assistant merkt sich deshalb, zu welchem Jahr jeder Zeitraum gehört, und löscht
+beendete Zeiträume bei der nächsten Abfrage (alle 10 Minuten) von der Fritzbox, auch nach einem
+Neustart. Einen Zeitraum, den Home Assistant zum ersten Mal sieht, ordnet es als laufend oder
+bevorstehend ein: Ein in der Fritzbox-Oberfläche eingetragener Urlaub, der schon vorbei war,
+während Home Assistant aus war, gilt als nächstjährig und bleibt, bis man ihn mit
+`clear_holidays` löscht.
+
+`binary_sensor.<thermostat>_urlaub_aktiv` ist an, solange die Fritzbox einen laufenden Urlaub
+meldet (`isHolidayActive`, Abfrage alle 60 Sekunden). Seine Attribute:
+
+| Attribut | Inhalt |
+|---|---|
+| `periods` | Urlaubszeiträume des Thermostats nach Beginn sortiert, je mit `start` und `end` (Zeit mit Zeitzone und dem Jahr, das Home Assistant zugeordnet hat) |
+| `temperature` | Auf der Fritzbox hinterlegte Urlaubstemperatur, leer ohne Zeiträume |
+
+`number.<thermostat>_urlaubstemperatur` zeigt die Urlaubstemperatur der Fritzbox oder, wenn das
+Thermostat keine Zeiträume hat, die gemerkte. Setzen ändert die Temperatur aller Zeiträume; ohne
+Zeiträume wird nichts gesendet und der Wert für den nächsten Urlaub genutzt.
+
+Urlaube ändern braucht wie der Wochenplan das Recht **FRITZ!Box Einstellungen**. Die Zeiten
+werden in der Zeitzone von Home Assistant umgerechnet; sie muss dieselbe sein wie die der
+Fritzbox.
 
 ### Fritzbox-Gruppen
 

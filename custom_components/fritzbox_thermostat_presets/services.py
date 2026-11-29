@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 import voluptuous as vol
 
-from .api import FritzAuthError, FritzError, FritzRequestError
+from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN, LOGGER
 from .coordinator import RuntimeData
 from .schedule import ScheduleError, days_to_fritz, schedule_from_config
@@ -36,8 +36,6 @@ ATTR_SCHEDULE = "schedule"
 GET_SCHEDULE_SCHEMA = cv.make_entity_service_schema({})
 # The schedule itself is checked by schedule.py to give translated, specific messages
 SET_SCHEDULE_SCHEMA = cv.make_entity_service_schema({vol.Required(ATTR_SCHEDULE): object})
-
-MAX_ERROR_BODY = 300
 
 
 @dataclass(frozen=True)
@@ -150,15 +148,6 @@ def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermos
     return thermostats
 
 
-def _describe(err: FritzError) -> str:
-    if isinstance(err, FritzRequestError):
-        detail = err.detail
-        if len(detail) > MAX_ERROR_BODY:
-            detail = detail[:MAX_ERROR_BODY] + "…"
-        return f"HTTP {err.status}: {detail}" if detail else f"HTTP {err.status}"
-    return str(err)
-
-
 def _raise_errors(errors: list[tuple[Thermostat, FritzError]], translation_key: str, rights_hint: bool = True) -> None:
     denied = [thermostat.name for thermostat, err in errors if isinstance(err, FritzAuthError)]
     if denied and rights_hint:
@@ -167,7 +156,7 @@ def _raise_errors(errors: list[tuple[Thermostat, FritzError]], translation_key: 
             translation_key="schedule_missing_rights",
             translation_placeholders={"thermostats": ", ".join(denied)},
         )
-    details = "; ".join(f"{thermostat.name}: {_describe(err)}" for thermostat, err in errors)
+    details = "; ".join(f"{thermostat.name}: {describe_error(err)}" for thermostat, err in errors)
     raise HomeAssistantError(
         translation_domain=DOMAIN, translation_key=translation_key, translation_placeholders={"errors": details}
     )

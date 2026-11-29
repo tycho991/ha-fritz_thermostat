@@ -23,6 +23,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 - Zwei Entitäten pro Thermostat: **Komfort-Temperatur** und **Eco-Temperatur**
   (8–28 °C, 0,5-°C-Schritte)
 - Aktionen zum **Lesen und Ersetzen des Wochenplans**, der auf der Fritzbox gespeichert ist
+- Sensor **Zeitplan** (aktuelle Phase, Plan, nächster Wechsel) und Schalter **Zeitplan aktiv**
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -84,10 +85,13 @@ Jedes Thermostat erscheint als Gerät mit zwei Entitäten im Bereich **Konfigura
 |---|---|
 | `number.<thermostat>_komfort_temperatur` | Komfort-Temperatur (Heizzeiten im Zeitplan) |
 | `number.<thermostat>_eco_temperatur` | Eco-Temperatur (Absenkzeiten im Zeitplan) |
+| `sensor.<thermostat>_zeitplan` | Aktuelle Phase des Wochenplans: Komfort, Absenkung oder Aus |
+| `switch.<thermostat>_zeitplan_aktiv` | Schaltet den Wochenplan ein oder aus |
 
 Die Entitäts-IDs hängen vom Namen des Thermostats und von der Sprache ab, die Home Assistant
 bei der Einrichtung hatte. Mit englischer Oberfläche heißen sie z. B.
-`number.wohnzimmer_comfort_temperature` bzw. `number.wohnzimmer_eco_temperature`.
+`number.wohnzimmer_comfort_temperature`, `number.wohnzimmer_eco_temperature`,
+`sensor.wohnzimmer_schedule` und `switch.wohnzimmer_schedule_active`.
 
 ### Dashboard-Karte
 
@@ -204,6 +208,47 @@ nächsten Tag). Die Ausgabe von `get_schedule` lässt sich unverändert an `set_
 Der vorherige Plan kommt als `previous.<device_id>` zurück und steht im Log. Zurückspielen
 geht, indem man `sicherung.previous.<device_id>.schedule` wieder an `set_schedule` übergibt.
 Komfort- und Eco-Temperatur ändern diese Aktionen nicht.
+
+#### Sensor und Schalter für den Zeitplan
+
+`sensor.<thermostat>_zeitplan` zeigt, welche Phase der Plan gerade vorsieht:
+
+| Zustand | Angezeigt | Bedeutung |
+|---|---|---|
+| `comfort` | Komfort | Innerhalb eines Komfort-Fensters |
+| `eco` | Absenkung | Außerhalb der Komfort-Fenster |
+| `off` | Aus | Der Plan ist ausgeschaltet (manuelle Steuerung am Thermostat) |
+
+In Automationen und Vorlagen gelten die Werte der ersten Spalte.
+
+| Attribut | Inhalt |
+|---|---|
+| `schedule` | Komfort-Fenster je Wochentag im Format von `get_schedule`; auch bei ausgeschaltetem Plan, solange die Fritzbox ihn behält |
+| `next_change` | Zeitpunkt des nächsten Wechsels mit Zeitzone; leer bei ausgeschaltetem Plan oder dauerhaftem Komfort |
+| `next_phase` | Phase nach `next_change`: `comfort` oder `eco` |
+
+Der Sensor wechselt zu den Schaltzeiten selbstständig und wartet nicht auf die nächste Abfrage
+der Fritzbox. Den Plan selbst liest die Integration alle 10 Minuten und direkt nach
+`set_schedule`.
+
+`switch.<thermostat>_zeitplan_aktiv` ist an, solange die Fritzbox den Wochenplan ausführt
+(`timerMode: weekly`). Ausschalten setzt den Timer auf `disabled`: Das Thermostat behält seine
+aktuelle Temperatur, bis man sie am Gerät ändert. Komfort- und Eco-Temperatur, Urlaub und
+Sommerzeitraum bleiben unverändert.
+
+Home Assistant merkt sich je Thermostat den zuletzt gelesenen gültigen Plan, auch über
+Neustarts. Beim Einschalten schickt es den Plan, den die Fritzbox noch hat. Hat die Fritzbox ihn
+beim Ausschalten verworfen, schreibt es den gemerkten Plan zurück. Ist keiner bekannt, gibt es
+eine Fehlermeldung, und man setzt den Plan mit `set_schedule`. Die gemerkten Pläne stehen in den
+Diagnosedaten und werden beim Entfernen der Integration gelöscht.
+
+Einschränkungen:
+
+- Der Sensor zeigt die Phase **laut Plan**, nicht den tatsächlichen Zustand des Thermostats.
+  Urlaub, Sommerzeitraum, eine manuelle Änderung am Gerät, ein offenes Fenster oder Boost
+  berücksichtigt er nicht.
+- Die Phase wird in der Zeitzone von Home Assistant berechnet. Sie muss mit der Zeitzone der
+  Fritzbox übereinstimmen.
 
 ## Fehlerbehebung
 

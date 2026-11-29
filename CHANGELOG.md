@@ -11,6 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Action `set_schedule`: replace the complete weekly schedule on the Fritzbox, with checks of the
   REST API rules before sending and the previous schedule as response and in the log.
 - Unit configurations (incl. weekly timer) are polled every 10 minutes and included in the diagnostics.
+- Sensor "Schedule" per thermostat: current phase of the weekly schedule (`comfort`, `eco`, `off`)
+  with the attributes `schedule`, `next_change` and `next_phase`; changes at the switch times
+  without polling the Fritzbox.
+- Switch "Schedule active" per thermostat: switches the weekly schedule on (`weekly`) or off
+  (`disabled`). The last valid schedule is remembered across restarts and written back when
+  switching on, in case the Fritzbox dropped it.
+- The remembered schedules are included in the diagnostics.
 
 ### Fixed
 

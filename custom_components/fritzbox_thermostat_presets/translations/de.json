@@ -40,6 +40,36 @@
       "eco_temperature": {
         "name": "Eco-Temperatur"
       }
+    },
+    "sensor": {
+      "schedule": {
+        "name": "Zeitplan",
+        "state": {
+          "comfort": "Komfort",
+          "eco": "Absenkung",
+          "off": "Aus"
+        },
+        "state_attributes": {
+          "schedule": {
+            "name": "Plan"
+          },
+          "next_change": {
+            "name": "Nächster Wechsel"
+          },
+          "next_phase": {
+            "name": "Nächste Phase",
+            "state": {
+              "comfort": "Komfort",
+              "eco": "Absenkung"
+            }
+          }
+        }
+      }
+    },
+    "switch": {
+      "schedule_enabled": {
+        "name": "Zeitplan aktiv"
+      }
     }
   },
   "exceptions": {
@@ -87,6 +117,12 @@
     },
     "set_schedule_failed": {
       "message": "Zeitplan konnte nicht gesetzt werden: {errors}. Die vorherigen Pläne stehen im Home-Assistant-Log."
+    },
+    "no_known_schedule": {
+      "message": "Für {thermostat} ist kein Wochenplan bekannt. Lege einen mit der Aktion 'Zeitplan setzen' (fritzbox_thermostat_presets.set_schedule) fest."
+    },
+    "switch_schedule_failed": {
+      "message": "Der Zeitplan von {thermostat} konnte nicht geschaltet werden: {error}"
     }
   },
   "services": {

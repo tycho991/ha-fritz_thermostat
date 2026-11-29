@@ -16,6 +16,8 @@ TIMEOUT = aiohttp.ClientTimeout(total=10)
 # REST API error code "no permission / not enough rights". Reported to come with HTTP 400
 # for an expired SID and for missing rights alike, instead of 401/403.
 ERROR_NO_PERMISSION = 3001
+# Longest error text of the FRITZ!Box shown in messages
+MAX_ERROR_DETAIL = 300
 
 
 class FritzError(Exception):
@@ -49,6 +51,16 @@ class FritzRequestError(FritzConnectionError):
             else:
                 messages.append(str(error))
         return "; ".join(messages) or self.body.strip()
+
+
+def describe_error(err: FritzError) -> str:
+    """Short readable description of an error, e.g. ``HTTP 400: message (field)``."""
+    if isinstance(err, FritzRequestError):
+        detail = err.detail
+        if len(detail) > MAX_ERROR_DETAIL:
+            detail = detail[:MAX_ERROR_DETAIL] + "…"
+        return f"HTTP {err.status}: {detail}" if detail else f"HTTP {err.status}"
+    return str(err)
 
 
 def _errors(body: str) -> list[Any]:
@@ -147,7 +159,13 @@ class FritzSmartHomeApi:
         """Return the full configuration of one unit, including its timer."""
         return await self._request("GET", f"configuration/units/{quote(uid)}")
 
+    async def set_timer(self, uid: str, mode: str, entries: list[dict[str, Any]] | None = None) -> None:
+        """Set the timer mode of a unit ("weekly" or "disabled"), with the weekly list if given."""
+        timer: dict[str, Any] = {"timerMode": mode}
+        if entries is not None:
+            timer["weekly"] = entries
+        await self._request("PUT", f"configuration/units/{quote(uid)}", {"timer": timer})
+
     async def set_weekly_timer(self, uid: str, entries: list[dict[str, Any]]) -> None:
         """Replace the weekly timer of a unit and switch the timer to weekly mode."""
-        payload = {"timer": {"timerMode": "weekly", "weekly": entries}}
-        await self._request("PUT", f"configuration/units/{quote(uid)}", payload)
+        await self.set_timer(uid, "weekly", entries)

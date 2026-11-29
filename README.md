@@ -29,6 +29,7 @@ from dashboards, scripts and automations.
 - Two entities per thermostat: **Comfort temperature** and **Eco temperature**
   (8–28 °C, 0.5 °C steps)
 - Actions to **read and replace the weekly schedule** stored on the Fritzbox
+- **Schedule** sensor (current phase, schedule, next change) and **Schedule active** switch
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -89,9 +90,12 @@ Every thermostat appears as a device with two entities in the **Configuration** 
 |---|---|
 | `number.<thermostat>_comfort_temperature` | Comfort temperature (schedule "heating" periods) |
 | `number.<thermostat>_eco_temperature` | Eco temperature (schedule "setback" periods) |
+| `sensor.<thermostat>_schedule` | Current phase of the weekly schedule: `comfort`, `eco` or `off` |
+| `switch.<thermostat>_schedule_active` | Switches the weekly schedule on or off |
 
 The entity IDs depend on the thermostat name and the language of your Home Assistant at the
-time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`.
+time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`,
+`sensor.living_room_zeitplan` and `switch.living_room_zeitplan_aktiv`.
 
 ### Dashboard card
 
@@ -208,6 +212,44 @@ schedule to another thermostat.
 The previous schedule is returned as `previous.<device_id>` and written to the log, so you can
 restore it by passing `backup.previous.<device_id>.schedule` to `set_schedule` again.
 Comfort and eco temperatures are not changed by these actions.
+
+#### Schedule sensor and switch
+
+`sensor.<thermostat>_schedule` shows which phase the schedule plans right now:
+
+| State | Meaning |
+|---|---|
+| `comfort` | Inside a comfort window |
+| `eco` | Outside the comfort windows |
+| `off` | The schedule is switched off (manual control at the thermostat) |
+
+| Attribute | Content |
+|---|---|
+| `schedule` | Comfort windows per weekday, same format as `get_schedule`; also shown while the schedule is off, as long as the Fritzbox keeps it |
+| `next_change` | Time of the next change, with time zone; empty when the schedule is off or always comfort |
+| `next_phase` | Phase after `next_change`: `comfort` or `eco` |
+
+The sensor changes its state at the switch times on its own; it does not wait for the next poll
+of the Fritzbox. The schedule is read every 10 minutes and right after `set_schedule`.
+
+`switch.<thermostat>_schedule_active` is on while the Fritzbox runs the weekly schedule
+(`timerMode: weekly`). Switching it off sets the timer to `disabled`: the thermostat keeps its
+current temperature until you change it at the device. Comfort and eco temperatures, holidays
+and the summer period stay as they are.
+
+Home Assistant remembers the last valid schedule it read for every thermostat, also across
+restarts. When switching on, it sends the schedule the Fritzbox still has; if the Fritzbox
+dropped it while the schedule was off, the remembered one is written back. If neither is known,
+you get an error and should set a schedule with `set_schedule`. The remembered schedules are
+part of the diagnostics and are deleted when you remove the integration.
+
+Limits:
+
+- The sensor shows the phase **according to the schedule**, not the actual state of the
+  thermostat. Holidays, the summer period, a manual change at the device, an open window or
+  boost are not taken into account.
+- The phase is calculated in the time zone of Home Assistant. It must be the same as the time
+  zone of the Fritzbox.
 
 ## Troubleshooting
 

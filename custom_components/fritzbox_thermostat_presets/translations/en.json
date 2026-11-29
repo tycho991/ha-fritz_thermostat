@@ -40,6 +40,36 @@
       "eco_temperature": {
         "name": "Eco temperature"
       }
+    },
+    "sensor": {
+      "schedule": {
+        "name": "Schedule",
+        "state": {
+          "comfort": "Comfort",
+          "eco": "Eco",
+          "off": "Off"
+        },
+        "state_attributes": {
+          "schedule": {
+            "name": "Schedule"
+          },
+          "next_change": {
+            "name": "Next change"
+          },
+          "next_phase": {
+            "name": "Next phase",
+            "state": {
+              "comfort": "Comfort",
+              "eco": "Eco"
+            }
+          }
+        }
+      }
+    },
+    "switch": {
+      "schedule_enabled": {
+        "name": "Schedule active"
+      }
     }
   },
   "exceptions": {
@@ -87,6 +117,12 @@
     },
     "set_schedule_failed": {
       "message": "Could not set the schedule: {errors}. The previous schedules are in the Home Assistant log."
+    },
+    "no_known_schedule": {
+      "message": "No weekly schedule is known for {thermostat}. Set one with the action 'Set schedule' (fritzbox_thermostat_presets.set_schedule)."
+    },
+    "switch_schedule_failed": {
+      "message": "Could not switch the schedule of {thermostat}: {error}"
     }
   },
   "services": {

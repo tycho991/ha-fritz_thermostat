@@ -11,6 +11,7 @@ from custom_components.fritzbox_thermostat_presets.api import (
     FritzRequestError,
     FritzSmartHomeApi,
     _solve_pbkdf2_challenge,
+    describe_error,
 )
 
 from .conftest import THERMOSTAT, UID, load_unit_config
@@ -172,3 +173,48 @@ async def test_set_weekly_timer_payload(hass: HomeAssistant, aioclient_mock: Aio
     assert method == "PUT"
     assert str(url) == UNIT_URL
     assert payload == {"timer": {"timerMode": "weekly", "weekly": entries}}
+
+
+@pytest.mark.parametrize(
+    ("mode", "entries", "timer"),
+    [
+        ("disabled", None, {"timerMode": "disabled"}),
+        (
+            "disabled",
+            [{"time": 0, "temperaturePreset": "comfort"}],
+            {
+                "timerMode": "disabled",
+                "weekly": [{"time": 0, "temperaturePreset": "comfort"}],
+            },
+        ),
+        (
+            "weekly",
+            [{"time": 0, "temperaturePreset": "comfort"}],
+            {
+                "timerMode": "weekly",
+                "weekly": [{"time": 0, "temperaturePreset": "comfort"}],
+            },
+        ),
+    ],
+)
+async def test_set_timer_payload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mode: str, entries: list | None, timer: dict
+) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    await api.set_timer(UID, mode, entries)
+
+    method, url, payload, _ = aioclient_mock.mock_calls[-1]
+    assert (method, str(url)) == ("PUT", UNIT_URL)
+    assert payload == {"timer": timer}
+
+
+def test_describe_error() -> None:
+    body = '{"errors":[{"code":2004,"field":"timer->weekly","message":"invalid timer"}]}'
+    assert describe_error(FritzRequestError("PUT", "x", 400, body)) == "HTTP 400: invalid timer (timer->weekly)"
+    assert describe_error(FritzRequestError("PUT", "x", 404, "")) == "HTTP 404"
+    long = describe_error(FritzRequestError("PUT", "x", 400, "x" * 500))
+    assert long == "HTTP 400: " + "x" * 300 + "…"
+    assert describe_error(FritzConnectionError("timeout")) == "timeout"

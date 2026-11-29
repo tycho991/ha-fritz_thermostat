@@ -9,10 +9,13 @@ import pytest
 
 from custom_components.fritzbox_thermostat_presets import schedule
 from custom_components.fritzbox_thermostat_presets.schedule import (
+    MINUTES_PER_WEEK,
     WEEKDAYS,
+    Phase,
     ScheduleError,
     days_to_fritz,
     fritz_to_days,
+    phase_at,
     schedule_from_config,
     validate_fritz,
 )
@@ -198,6 +201,57 @@ def test_validate_fritz_rejects(entries: list[dict], key: str) -> None:
 )
 def test_round_trip_is_lossless(entries: list[dict]) -> None:
     assert days_to_fritz(fritz_to_days(entries)) == sorted(entries, key=lambda entry: entry["time"])
+
+
+# --- Phase at a point of the week ------------------------------------------------------------
+
+MONDAY_MORNING = [c(360), r(480)]  # monday: ["06:00-08:00"]
+
+
+def test_phase_inside_comfort_window() -> None:
+    assert phase_at(MONDAY_MORNING, 420) == Phase("comfort", 480, "reduced")
+
+
+def test_phase_outside_windows() -> None:
+    # Monday 08:00: the switch point itself already counts
+    assert phase_at(MONDAY_MORNING, 480) == Phase("reduced", 360 + MINUTES_PER_WEEK, "comfort")
+
+
+def test_phase_next_change_in_following_week() -> None:
+    assert phase_at(MONDAY_MORNING, 540) == Phase("reduced", 360 + MINUTES_PER_WEEK, "comfort")
+
+
+def test_phase_before_first_switch_point() -> None:
+    assert phase_at(MONDAY_MORNING, 300) == Phase("reduced", 360, "comfort")
+
+
+def test_phase_across_sunday_midnight() -> None:
+    # sunday: ["22:00-24:00"], monday: ["00:00-06:00"]; Monday 03:00
+    entries = [r(360), c(9960)]
+    assert phase_at(entries, 180) == Phase("comfort", 360, "reduced")
+    # Sunday 23:00
+    assert phase_at(entries, 10020) == Phase("comfort", 360 + MINUTES_PER_WEEK, "reduced")
+
+
+def test_phase_always_comfort() -> None:
+    assert phase_at([c(0)], 4321) == Phase("comfort")
+
+
+def test_phase_without_switch_points() -> None:
+    assert phase_at([], 600) == Phase("reduced")
+    assert phase_at(None, 600) == Phase("reduced")
+
+
+def test_phase_tolerates_unsorted_and_repeated_presets() -> None:
+    assert phase_at([r(480), c(360)], 420) == Phase("comfort", 480, "reduced")
+    assert phase_at([c(360), c(420), r(480), r(540)], 450) == Phase("comfort", 480, "reduced")
+    assert phase_at([c(360), c(420), r(480), r(540)], 500) == Phase("reduced", 360 + MINUTES_PER_WEEK, "comfort")
+
+
+def test_phase_matches_fixture_plan() -> None:
+    entries = load_unit_config()["timer"]["weekly"]
+    # Tuesday 17:00 (2460) to 22:00 (2760) is comfort
+    assert phase_at(entries, 2500) == Phase("comfort", 2760, "reduced")
 
 
 def test_module_has_no_home_assistant_dependency() -> None:

@@ -10,10 +10,16 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import FritzSmartHomeApi
 from .const import DOMAIN
-from .coordinator import RuntimeData, ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator
+from .coordinator import (
+    RuntimeData,
+    ScheduleCoordinator,
+    ThermostatPresetsConfigEntry,
+    ThermostatPresetsCoordinator,
+    schedule_store,
+)
 from .services import async_setup_services
 
-PLATFORMS = [Platform.NUMBER]
+PLATFORMS = [Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -34,6 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
 
     # Timer data is optional for comfort/eco: a failure here must not block the setup
     schedule = ScheduleCoordinator(hass, entry, presets)
+    await schedule.async_load_remembered()
     await schedule.async_refresh()
     # A coordinator only polls while it has listeners; no entity uses the timer data yet
     entry.async_on_unload(schedule.async_add_listener(lambda: None))
@@ -45,3 +52,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
 
 async def async_unload_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigEntry) -> None:
+    """Delete the remembered schedules of the entry."""
+    await schedule_store(hass, entry.entry_id).async_remove()

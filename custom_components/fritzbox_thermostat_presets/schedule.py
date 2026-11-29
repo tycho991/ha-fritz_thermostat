@@ -11,6 +11,7 @@ intervals ``[start, end)`` on a circle of one week.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 import re
 from typing import Any
 
@@ -169,6 +170,36 @@ def validate_fritz(entries: list[dict[str, Any]]) -> None:
                 raise ScheduleError("too_many_switches", day=day)
 
 
+def valid_weekly(entries: Any) -> list[dict[str, Any]] | None:
+    """Return a weekly timer list if it is non-empty and follows the rules of the REST API, else None."""
+    if not isinstance(entries, list) or not entries or not all(isinstance(entry, dict) for entry in entries):
+        return None
+    try:
+        validate_fritz(entries)
+    except ScheduleError:
+        return None
+    return entries
+
+
+def _switches(entries: list[dict[str, Any]] | None) -> list[tuple[int, str]]:
+    """Return the effective switch points ``(minute of week, preset)``, sorted and alternating.
+
+    Tolerates unexpected data: unknown presets are dropped, entries sorted and repeated presets
+    ignored (the first of a run counts).
+    """
+    ordered = sorted(
+        (entry for entry in entries or [] if entry.get("temperaturePreset") in (COMFORT, REDUCED)),
+        key=lambda entry: entry["time"],
+    )
+    switches: list[tuple[int, str]] = []
+    for entry in ordered:
+        if not switches or switches[-1][1] != entry["temperaturePreset"]:
+            switches.append((entry["time"] % MINUTES_PER_WEEK, entry["temperaturePreset"]))
+    if len(switches) > 1 and switches[0][1] == switches[-1][1]:
+        switches.pop(0)  # the preset was already active since the last switch of the week
+    return switches
+
+
 def fritz_to_days(entries: list[dict[str, Any]] | None) -> dict[str, list[str]]:
     """Convert a FRITZ!Box weekly timer list into comfort windows per weekday.
 
@@ -176,18 +207,7 @@ def fritz_to_days(entries: list[dict[str, Any]] | None) -> dict[str, list[str]]:
     Tolerates unexpected data: entries are sorted and repeated presets ignored.
     """
     days: dict[str, list[str]] = {day: [] for day in WEEKDAYS}
-    ordered = sorted(
-        (entry for entry in entries or [] if entry.get("temperaturePreset") in (COMFORT, REDUCED)),
-        key=lambda entry: entry["time"],
-    )
-
-    switches: list[tuple[int, str]] = []
-    for entry in ordered:
-        if not switches or switches[-1][1] != entry["temperaturePreset"]:
-            switches.append((entry["time"] % MINUTES_PER_WEEK, entry["temperaturePreset"]))
-    if len(switches) > 1 and switches[0][1] == switches[-1][1]:
-        switches.pop(0)  # the preset was already active since the last switch of the week
-
+    switches = _switches(entries)
     if not switches:
         return days
     if len(switches) == 1:
@@ -224,3 +244,39 @@ def schedule_from_config(config: Mapping[str, Any]) -> dict[str, Any]:
         "enabled": timer.get("timerMode") == "weekly",
         "schedule": fritz_to_days(timer.get("weekly")),
     }
+
+
+@dataclass(frozen=True)
+class Phase:
+    """Preset active at a point of the week and the next switch.
+
+    ``next_change`` is a minute of the week after the given minute; it is ``MINUTES_PER_WEEK`` or
+    more when the next switch lies in the following week. ``None`` when the preset never changes.
+    """
+
+    preset: str
+    next_change: int | None = None
+    next_preset: str | None = None
+
+
+def phase_at(entries: list[dict[str, Any]] | None, minute: int) -> Phase:
+    """Return the preset of a weekly timer list at ``minute`` (minutes since Monday 00:00).
+
+    The week is a circle: before the first switch point, the preset of the last one is active.
+    An empty list means eco all week, like the empty schedule of ``fritz_to_days``.
+    """
+    switches = _switches(entries)
+    if not switches:
+        return Phase(REDUCED)
+    if len(switches) == 1:
+        return Phase(switches[0][1])
+
+    minute %= MINUTES_PER_WEEK
+    current = -1  # before the first switch point: the last one of the week is still active
+    for index, (time, _) in enumerate(switches):
+        if time <= minute:
+            current = index
+    next_time, next_preset = switches[(current + 1) % len(switches)]
+    if next_time <= minute:
+        next_time += MINUTES_PER_WEEK
+    return Phase(switches[current][1], next_time, next_preset)

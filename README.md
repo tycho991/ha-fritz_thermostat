@@ -32,6 +32,7 @@ from dashboards, scripts and automations.
 - **Schedule** sensor (current phase, schedule, next change) and **Schedule active** switch
 - **Holidays and absence** with actions, a **Holiday active** sensor and a **Holiday temperature**
   entity; ended holidays are cleaned up automatically
+- **Thermostat card** for dashboards: edit the weekly schedule, temperatures and holidays per room
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -111,6 +112,41 @@ entities:
   - entity: number.living_room_comfort_temperature
   - entity: number.living_room_eco_temperature
 ```
+
+### Thermostat card
+
+The integration ships its own dashboard card. It shows the weekly schedule, the temperatures and the
+holidays of one room at a time and writes through the actions and entities of the integration.
+No resource entry and no separate HACS download are needed: after installing the integration and
+restarting Home Assistant, add the card in the dashboard editor (**Add card → FRITZ!DECT
+Thermostat**) or with YAML:
+
+```yaml
+type: custom:fritz-thermostat-card
+entities:                      # schedule sensors; leave out for all thermostats
+  - sensor.living_room_schedule
+  - sensor.office_schedule
+```
+
+![Thermostat card](assets/card.png)
+
+- **Status:** current phase and next change; tap **Schedule active** to switch the schedule on or
+  off, the **Holiday** chip opens the holiday tab.
+- **Temperatures:** comfort, eco and holiday temperature; a new value is sent when you leave the
+  field or press Enter.
+- **Schedule:** drag a comfort block to move it, drag its edges to change start or end (15-minute
+  steps). Double-click a free spot or use **+** to add a block of one hour, **⧉** copies a day to
+  other days. A selected block shows its start and end as fields and can be deleted. With the
+  keyboard: arrow keys move the focused block, Shift + arrow keys change its end, Delete removes it.
+  The card checks the rules of the Fritzbox while you edit (15-minute grid, no overlaps, at most
+  4 switches per day and kind, at least one comfort block) and only then allows **Save**. Save can
+  also write the same plan to other rooms of the card.
+- **Holiday:** list of the planned periods with **Remove**, **Away now until …** (or **End
+  absence** while a holiday runs) and a form to plan a holiday with start and end (date and full
+  hour) and an optional temperature. Both can be applied to all rooms of the card.
+
+The card follows the language of your user profile (German or English) and the time zone of
+Home Assistant, and works in light and dark themes and on phones.
 
 ### Action
 
@@ -423,6 +459,7 @@ Home Assistant runs at http://localhost:8123 and loads the integration from
 ```bash
 pip install -r requirements_test.txt
 pytest
+node --test 'tests/frontend/*.test.mjs'   # logic of the card, Node 22 or newer
 ```
 
 Or without a local Python, in Docker:

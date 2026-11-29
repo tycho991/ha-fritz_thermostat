@@ -18,6 +18,7 @@ from .coordinator import (
     holiday_store,
     schedule_store,
 )
+from .frontend import async_register_frontend
 from .holiday_services import async_setup_holiday_services
 from .services import async_setup_services
 
@@ -28,6 +29,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_holiday_services(hass)
+    await async_register_frontend(hass)
     return True
 
 

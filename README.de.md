@@ -26,6 +26,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 - Sensor **Zeitplan** (aktuelle Phase, Plan, nächster Wechsel) und Schalter **Zeitplan aktiv**
 - **Urlaub und Abwesenheit** mit Aktionen, Binary Sensor **Urlaub aktiv** und Entität
   **Urlaubstemperatur**; beendete Urlaube werden automatisch gelöscht
+- **Thermostat-Karte** fürs Dashboard: Wochenplan, Temperaturen und Urlaub je Raum bearbeiten
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -107,6 +108,43 @@ entities:
   - entity: number.wohnzimmer_komfort_temperatur
   - entity: number.wohnzimmer_eco_temperatur
 ```
+
+### Thermostat-Karte
+
+Die Integration bringt eine eigene Dashboard-Karte mit. Sie zeigt Wochenplan, Temperaturen und
+Urlaub jeweils eines Raums und schreibt über die Aktionen und Entitäten der Integration. Ein
+Ressourcen-Eintrag oder ein eigener HACS-Download ist nicht nötig: Nach der Installation und einem
+Neustart von Home Assistant fügst du die Karte im Dashboard-Editor hinzu (**Karte hinzufügen →
+FRITZ!DECT Thermostat**) oder per YAML:
+
+```yaml
+type: custom:fritz-thermostat-card
+entities:                      # Zeitplan-Sensoren; weglassen für alle Thermostate
+  - sensor.wohnzimmer_zeitplan
+  - sensor.buero_zeitplan
+```
+
+![Thermostat-Karte](assets/card.de.png)
+
+- **Status:** aktuelle Phase und nächster Wechsel. Antippen von **Zeitplan aktiv** schaltet den
+  Plan ein oder aus, der Chip **Urlaub** öffnet den Reiter Urlaub.
+- **Temperaturen:** Komfort, Eco und Urlaub. Ein neuer Wert wird gesendet, wenn du das Feld
+  verlässt oder Enter drückst.
+- **Wochenplan:** Komfort-Blöcke ziehen, um sie zu verschieben, an den Rändern ziehen, um Beginn
+  oder Ende zu ändern (15-Minuten-Raster). Doppelklick auf eine freie Stelle oder **+** legt einen
+  Block von einer Stunde an, **⧉** kopiert einen Tag auf andere. Ein ausgewählter Block zeigt Beginn
+  und Ende als Felder und lässt sich löschen. Per Tastatur: Pfeiltasten verschieben den Block mit
+  Fokus, Umschalt + Pfeiltasten ändern sein Ende, Entf löscht ihn. Die Karte prüft die Regeln der
+  Fritzbox schon beim Bearbeiten (15-Minuten-Raster, keine Überschneidung, höchstens 4 Wechsel je
+  Tag und Art, mindestens ein Komfort-Block) und gibt erst dann **Speichern** frei. Beim Speichern
+  lässt sich derselbe Plan auch auf weitere Räume der Karte schreiben.
+- **Urlaub:** Liste der geplanten Zeiträume mit **Entfernen**, **Jetzt abwesend bis …** (bei
+  laufendem Urlaub **Abwesenheit beenden**) und ein Formular für einen Urlaub mit Beginn und Ende
+  (Datum und volle Stunde) und optionaler Temperatur. Beides lässt sich auf alle Räume der Karte
+  anwenden.
+
+Die Karte folgt der Sprache deines Benutzerprofils (Deutsch oder Englisch) und der Zeitzone von
+Home Assistant und funktioniert im hellen und dunklen Theme und auf dem Handy.
 
 ### Aktion
 

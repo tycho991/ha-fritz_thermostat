@@ -49,6 +49,7 @@ then reports missing rights. Error messages show `message (field)` instead of th
 | Effective timer | The member follows its **own** timer: after moving a switch in the member's timer, the member's `nextChange` moved, the group's did not. | Own box |
 | User interface | For a thermostat in a group the Fritzbox user interface shows and edits the plan of the **group** ("Gruppe bearbeiten"). After `set_schedule` on the member the UI still showed the old plan, while the member already ran the new one (`nextChange` 21:00 instead of 20:00). | Own box |
 | Editing the group | Whether saving the group in the UI overwrites the members' timers is not checked. Likely, since the UI edits the group's plan. | – |
+| Deleting a group | `DELETE /configuration/groups/{UID}` (HTTP 200 `{}`) removes the group only: the members stay paired, keep their name, their own timer (incl. `timerMode`), comfort/eco, holiday and summer period; their `groupUid` becomes `""`. Not to be confused with `DELETE /configuration/devices/{UID}`, which unpairs a device. | Own box |
 | Setups | Groups are common: in the own home every room is a thermostat group, also with only one member. | Own box |
 
 ## Holiday periods (for the holiday change)

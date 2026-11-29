@@ -1,6 +1,8 @@
 [tools]
 node = "24.22.0"
 "npm:@fission-ai/openspec" = "1.14.3"
+# Same minor version as the pytest job in .github/workflows/tests.yml
+python = "3.14.8"
 
 [env]
 OPENSPEC_TELEMETRY = "0"

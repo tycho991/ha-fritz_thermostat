@@ -1,0 +1,169 @@
+"""Actions to read and replace the weekly schedule of FRITZ!DECT thermostats."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
+import voluptuous as vol
+
+from .api import FritzAuthError, FritzError, describe_error
+from .const import DOMAIN, LOGGER
+from .coordinator import RuntimeData
+from .schedule import ScheduleError, days_to_fritz, schedule_from_config
+
+try:  # Home Assistant 2025.7+
+    from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
+
+    def _referenced(hass: HomeAssistant, call: ServiceCall) -> Any:
+        return async_extract_referenced_entity_ids(hass, TargetSelection(call.data))
+
+except ImportError:  # pragma: no cover - older Home Assistant
+    from homeassistant.helpers.service import async_extract_referenced_entity_ids
+
+    def _referenced(hass: HomeAssistant, call: ServiceCall) -> Any:
+        return async_extract_referenced_entity_ids(hass, call)
+
+
+SERVICE_GET_SCHEDULE = "get_schedule"
+SERVICE_SET_SCHEDULE = "set_schedule"
+ATTR_SCHEDULE = "schedule"
+
+GET_SCHEDULE_SCHEMA = cv.make_entity_service_schema({})
+# The schedule itself is checked by schedule.py to give translated, specific messages
+SET_SCHEDULE_SCHEMA = cv.make_entity_service_schema({vol.Required(ATTR_SCHEDULE): object})
+
+
+@dataclass(frozen=True)
+class Thermostat:
+    """A targeted thermostat."""
+
+    device_id: str
+    name: str
+    uid: str
+    runtime: RuntimeData
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions of the integration."""
+
+    async def get_schedule(call: ServiceCall) -> ServiceResponse:
+        thermostats: dict[str, Any] = {}
+        errors: list[tuple[Thermostat, FritzError]] = []
+        for thermostat in _resolve_thermostats(hass, call):
+            try:
+                config = await thermostat.runtime.presets.api.get_unit_config(thermostat.uid)
+            except FritzError as err:
+                errors.append((thermostat, err))
+                continue
+            thermostats[thermostat.device_id] = {"name": thermostat.name, **schedule_from_config(config)}
+        if errors:
+            _raise_errors(errors, "get_schedule_failed", rights_hint=False)
+        return {"thermostats": thermostats}
+
+    async def set_schedule(call: ServiceCall) -> ServiceResponse:
+        try:
+            entries = days_to_fritz(call.data[ATTR_SCHEDULE])
+        except ScheduleError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key=err.translation_key,
+                translation_placeholders=err.placeholders,
+            ) from err
+
+        previous: dict[str, Any] = {}
+        errors: list[tuple[Thermostat, FritzError]] = []
+        written: list[RuntimeData] = []
+        for thermostat in _resolve_thermostats(hass, call):
+            api = thermostat.runtime.presets.api
+            try:
+                # Backup first: never overwrite a schedule we could not save
+                old = {"name": thermostat.name, **schedule_from_config(await api.get_unit_config(thermostat.uid))}
+                LOGGER.info("Previous schedule of %s (%s): %s", thermostat.name, thermostat.uid, old)
+                await api.set_weekly_timer(thermostat.uid, entries)
+            except FritzError as err:
+                errors.append((thermostat, err))
+                continue
+            previous[thermostat.device_id] = old
+            if thermostat.runtime not in written:
+                written.append(thermostat.runtime)
+
+        for runtime in written:
+            await runtime.schedule.async_refresh()
+        if errors:
+            _raise_errors(errors, "set_schedule_failed")
+        return {"previous": previous} if call.return_response else None
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_GET_SCHEDULE, get_schedule, schema=GET_SCHEDULE_SCHEMA, supports_response=SupportsResponse.ONLY
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_SCHEDULE,
+        set_schedule,
+        schema=SET_SCHEDULE_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
+
+def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermostat]:
+    """Map devices, areas and entities of the target to thermostats of loaded config entries."""
+    selected = _referenced(hass, call)
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+
+    device_ids = set(selected.referenced_devices)
+    for entity_id in selected.referenced | selected.indirectly_referenced:
+        entry = ent_reg.async_get(entity_id)
+        if entry is not None and entry.platform == DOMAIN and entry.device_id:
+            device_ids.add(entry.device_id)
+
+    thermostats: list[Thermostat] = []
+    for device_id in sorted(device_ids):
+        device = dev_reg.async_get(device_id)
+        if device is None:
+            continue
+        ains = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
+        if not ains:
+            continue
+        for entry_id in _device_config_entry_ids(device):
+            entry = hass.config_entries.async_get_entry(entry_id)
+            if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+                continue
+            runtime: RuntimeData = entry.runtime_data
+            uid = next(
+                (uid for uid, unit in (runtime.presets.data or {}).items() if unit.get("ain", uid) in ains), None
+            )
+            if uid is not None:
+                thermostats.append(Thermostat(device_id, device.name_by_user or device.name or uid, uid, runtime))
+                break
+
+    if not thermostats:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_thermostats")
+    return thermostats
+
+
+def _device_config_entry_ids(device: dr.DeviceEntry) -> list[str]:
+    """Config entries of a device without the deprecated ``config_entries`` (gone in HA 2027.10)."""
+    if hasattr(device, "config_entry_id"):  # Home Assistant 2026.10+: one config entry per device
+        return [device.config_entry_id] if device.config_entry_id else []
+    return list(device.config_entries)  # pragma: no cover - older Home Assistant
+
+
+def _raise_errors(errors: list[tuple[Thermostat, FritzError]], translation_key: str, rights_hint: bool = True) -> None:
+    denied = [thermostat.name for thermostat, err in errors if isinstance(err, FritzAuthError)]
+    if denied and rights_hint:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_missing_rights",
+            translation_placeholders={"thermostats": ", ".join(denied)},
+        )
+    details = "; ".join(f"{thermostat.name}: {describe_error(err)}" for thermostat, err in errors)
+    raise HomeAssistantError(
+        translation_domain=DOMAIN, translation_key=translation_key, translation_placeholders={"errors": details}
+    )

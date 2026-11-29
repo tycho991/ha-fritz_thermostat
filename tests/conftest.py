@@ -1,6 +1,9 @@
 """Shared fixtures."""
 
 from collections.abc import Generator
+import json
+from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -11,6 +14,14 @@ from custom_components.fritzbox_thermostat_presets.const import DOMAIN
 
 UID = "12345 0000001-1"
 CONFIG = {CONF_HOST: "fritz.box", CONF_USERNAME: "homeassistant", CONF_PASSWORD: "secret"}
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load_unit_config() -> dict[str, Any]:
+    """Unit configuration (incl. timer) as returned by configuration/units/{UID}."""
+    return json.loads((FIXTURES / "thermostat_config.json").read_text(encoding="utf-8"))
+
 
 THERMOSTAT = {
     "UID": UID,
@@ -23,6 +34,18 @@ THERMOSTAT = {
             "reducedTemperature": {"mode": "temperature", "celsius": 19.0},
         }
     },
+}
+
+
+GROUP_UID = "grp000000-0000001"
+# A Fritzbox group with the thermostat as member; it must not become a device
+GROUP = {
+    "UID": GROUP_UID,
+    "ain": GROUP_UID,
+    "name": "Ground floor",
+    "isGroupUnit": True,
+    "unitType": "thermostatGroup",
+    "interfaces": {"thermostatInterface": THERMOSTAT["interfaces"]["thermostatInterface"]},
 }
 
 
@@ -40,6 +63,8 @@ def mock_api() -> Generator[AsyncMock]:
     ):
         api = api_cls.return_value
         api.get_thermostats.return_value = {UID: THERMOSTAT}
+        api.get_units.side_effect = lambda: [THERMOSTAT, GROUP]
+        api.get_unit_config.side_effect = lambda uid: load_unit_config()
         yield api
 
 

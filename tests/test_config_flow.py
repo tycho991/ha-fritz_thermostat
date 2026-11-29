@@ -67,3 +67,5 @@ async def test_reauth(hass: HomeAssistant, mock_api: AsyncMock, config_entry: Mo
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert config_entry.data[CONF_PASSWORD] == "new-secret"
+    # Let the reload of the entry finish before the test ends
+    await hass.async_block_till_done()

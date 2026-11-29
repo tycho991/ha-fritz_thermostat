@@ -22,6 +22,8 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 
 - Zwei Entitäten pro Thermostat: **Komfort-Temperatur** und **Eco-Temperatur**
   (8–28 °C, 0,5-°C-Schritte)
+- Aktionen zum **Lesen und Ersetzen des Wochenplans**, der auf der Fritzbox gespeichert ist
+- Sensor **Zeitplan** (aktuelle Phase, Plan, nächster Wechsel) und Schalter **Zeitplan aktiv**
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -83,10 +85,13 @@ Jedes Thermostat erscheint als Gerät mit zwei Entitäten im Bereich **Konfigura
 |---|---|
 | `number.<thermostat>_komfort_temperatur` | Komfort-Temperatur (Heizzeiten im Zeitplan) |
 | `number.<thermostat>_eco_temperatur` | Eco-Temperatur (Absenkzeiten im Zeitplan) |
+| `sensor.<thermostat>_zeitplan` | Aktuelle Phase des Wochenplans: Komfort, Absenkung oder Aus |
+| `switch.<thermostat>_zeitplan_aktiv` | Schaltet den Wochenplan ein oder aus |
 
 Die Entitäts-IDs hängen vom Namen des Thermostats und von der Sprache ab, die Home Assistant
 bei der Einrichtung hatte. Mit englischer Oberfläche heißen sie z. B.
-`number.wohnzimmer_comfort_temperature` bzw. `number.wohnzimmer_eco_temperature`.
+`number.wohnzimmer_comfort_temperature`, `number.wohnzimmer_eco_temperature`,
+`sensor.wohnzimmer_schedule` und `switch.wohnzimmer_schedule_active`.
 
 ### Dashboard-Karte
 
@@ -136,6 +141,148 @@ automation:
         data:
           value: 21.5
 ```
+
+### Wochenplan
+
+Der Wochenplan eines Thermostats ist auf der Fritzbox gespeichert und läuft auch weiter, wenn
+Home Assistant aus ist. Zwei Aktionen lesen und ersetzen ihn. Als Ziel taugen das
+Thermostat-Gerät, ein Bereich oder eine Entität des Thermostats (z. B. seine Komfort-Temperatur).
+
+Ein Plan nennt die **Komfort-Fenster** je Wochentag; den Rest der Woche gilt die
+Eco-Temperatur:
+
+```yaml
+action: fritzbox_thermostat_presets.get_schedule
+target:
+  entity_id: number.wohnzimmer_komfort_temperatur
+response_variable: plan
+```
+
+```yaml
+# Antwort
+thermostats:
+  <device_id>:
+    name: Wohnzimmer
+    enabled: true          # false, wenn der Zeitplan in der Fritzbox ausgeschaltet ist
+    schedule:
+      monday: ["06:00-08:00", "17:00-22:00"]
+      tuesday: ["06:00-08:00", "17:00-22:00"]
+      wednesday: ["06:00-08:00", "17:00-22:00"]
+      thursday: ["06:00-08:00", "17:00-22:00"]
+      friday: ["06:00-08:00", "15:00-23:00"]
+      saturday: ["08:00-23:00"]
+      sunday: ["08:00-22:00"]
+```
+
+`set_schedule` ersetzt den kompletten Plan jedes Ziels und schaltet den Zeitplan ein:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: wohnzimmer
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "22:00-01:00"]   # bis Samstag 01:00
+    saturday: ["08:00-23:00"]
+    sunday: []                               # ganztags Eco
+response_variable: sicherung
+```
+
+Regeln (werden geprüft, bevor etwas an die Fritzbox geht):
+
+- Alle sieben Wochentage sind Pflicht; eine leere Liste bedeutet ganztags Eco.
+- Zeiten im 15-Minuten-Raster, Format `HH:MM-HH:MM`, `24:00` ist als Ende erlaubt.
+- Ein Fenster, dessen Ende vor dem Beginn liegt, reicht in den Folgetag (Sonntag in den Montag).
+- Fenster dürfen sich nicht überschneiden; aneinandergrenzende Fenster werden zusammengefasst.
+- Höchstens 4 Wechsel auf Komfort und 4 Wechsel auf Eco pro Tag.
+- Mindestens ein Komfort-Fenster pro Woche.
+
+Beim Lesen werden Fenster an Mitternacht geteilt (`22:00-24:00` am einen, `00:00-01:00` am
+nächsten Tag). Die Ausgabe von `get_schedule` lässt sich unverändert an `set_schedule`
+übergeben, etwa um einen Plan auf ein anderes Thermostat zu kopieren.
+
+Der vorherige Plan kommt als `previous.<device_id>` zurück und steht im Log. Zurückspielen
+geht, indem man `sicherung.previous.<device_id>.schedule` wieder an `set_schedule` übergibt.
+Komfort- und Eco-Temperatur ändern diese Aktionen nicht.
+
+#### Sensor und Schalter für den Zeitplan
+
+`sensor.<thermostat>_zeitplan` zeigt, welche Phase der Plan gerade vorsieht:
+
+| Zustand | Angezeigt | Bedeutung |
+|---|---|---|
+| `comfort` | Komfort | Innerhalb eines Komfort-Fensters |
+| `eco` | Absenkung | Außerhalb der Komfort-Fenster |
+| `off` | Aus | Der Plan ist ausgeschaltet (manuelle Steuerung am Thermostat) |
+
+In Automationen und Vorlagen gelten die Werte der ersten Spalte.
+
+| Attribut | Inhalt |
+|---|---|
+| `schedule` | Komfort-Fenster je Wochentag im Format von `get_schedule`; auch bei ausgeschaltetem Plan, solange die Fritzbox ihn behält |
+| `next_change` | Zeitpunkt des nächsten Wechsels mit Zeitzone; leer bei ausgeschaltetem Plan oder dauerhaftem Komfort |
+| `next_phase` | Phase nach `next_change`: `comfort` oder `eco` |
+| `fritzbox_group` | Name der Fritzbox-Gruppe, zu der das Thermostat gehört; leer ohne Gruppe (siehe [Fritzbox-Gruppen](#fritzbox-gruppen)) |
+
+Der Sensor wechselt zu den Schaltzeiten selbstständig und wartet nicht auf die nächste Abfrage
+der Fritzbox. Den Plan selbst liest die Integration alle 10 Minuten und direkt nach
+`set_schedule`.
+
+`switch.<thermostat>_zeitplan_aktiv` ist an, solange die Fritzbox den Wochenplan ausführt
+(`timerMode: weekly`). Ausschalten setzt den Timer auf `disabled`: Das Thermostat behält seine
+aktuelle Temperatur, bis man sie am Gerät ändert. Komfort- und Eco-Temperatur, Urlaub und
+Sommerzeitraum bleiben unverändert.
+
+Home Assistant merkt sich je Thermostat den zuletzt gelesenen gültigen Plan, auch über
+Neustarts. Beim Einschalten schickt es den Plan, den die Fritzbox noch hat. Hat die Fritzbox ihn
+beim Ausschalten verworfen, schreibt es den gemerkten Plan zurück. Ist keiner bekannt, gibt es
+eine Fehlermeldung, und man setzt den Plan mit `set_schedule`. Die gemerkten Pläne stehen in den
+Diagnosedaten und werden beim Entfernen der Integration gelöscht.
+
+Einschränkungen:
+
+- Der Sensor zeigt die Phase **laut Plan**, nicht den tatsächlichen Zustand des Thermostats.
+  Urlaub, Sommerzeitraum, eine manuelle Änderung am Gerät, ein offenes Fenster oder Boost
+  berücksichtigt er nicht.
+- Die Phase wird in der Zeitzone von Home Assistant berechnet. Sie muss mit der Zeitzone der
+  Fritzbox übereinstimmen.
+
+### Fritzbox-Gruppen
+
+Thermostatgruppen der Fritzbox werden in Home Assistant **keine** Geräte. Geräte, die ältere
+Versionen für Gruppen angelegt haben, entfernt die Integration beim Start. Jedes Thermostat in
+einer Gruppe bleibt ein eigenes Gerät mit allen Entitäten, und Aktionen und Schalter lesen und
+schreiben nur den Timer dieses Thermostats.
+
+Die Fritzbox führt für eine Gruppe und für jedes Mitglied einen eigenen Timer, und das
+Thermostat heizt nach seinem eigenen. Die Fritzbox-Oberfläche zeigt und bearbeitet aber den
+Plan der **Gruppe**: Nach `set_schedule` auf ein Mitglied zeigt sie weiter den alten Plan, und
+Speichern der Gruppe dort schreibt vermutlich den Plan der Gruppe zurück auf die Mitglieder. Das
+Attribut `fritzbox_group` am Sensor zeigt, dass ein Thermostat in einer Gruppe steckt. Wer die
+Pläne in Home Assistant pflegt, löscht die Gruppen am besten in der Fritzbox und nutzt
+stattdessen Bereiche: Eine Aktion mit einem Bereich als Ziel schreibt alle Thermostate darin:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: wohnzimmer
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "17:00-23:00"]
+    saturday: ["08:00-23:00"]
+    sunday: ["08:00-22:00"]
+```
+
+Ein Gerät, das die Fritzbox nicht mehr meldet (gelöschtes Thermostat oder gelöschte Gruppe),
+bleibt nicht verfügbar und lässt sich auf seiner Geräteseite über **Löschen** entfernen.
 
 ## Fehlerbehebung
 

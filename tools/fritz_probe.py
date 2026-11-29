@@ -7,6 +7,7 @@ Usage:
     python tools/fritz_probe.py --user myuser                      # list thermostats
     python tools/fritz_probe.py --user myuser --get "<UID>"        # full unit configuration as JSON
     python tools/fritz_probe.py --user myuser --uid "<UID>" --comfort 21.5 --eco 18
+    python tools/fritz_probe.py --user myuser --put "<UID>" --json body.json   # send raw PUT body
 
 The password is read from the FRITZ_PASSWORD environment variable or prompted for.
 Reading needs the 'Smart Home' user right, changing the configuration needs
@@ -123,6 +124,13 @@ def set_temperatures(host: str, sid: str, uid: str, comfort: float | None, eco: 
     print(f"Eco:      {format_temp(result.get('reducedTemperature'))}")
 
 
+def put_json(host: str, sid: str, uid: str, json_file: str) -> None:
+    with open(json_file, encoding="utf-8") as file:
+        payload = json.load(file)
+    api(host, sid, "PUT", unit_path("configuration", uid), payload)
+    print(json.dumps(api(host, sid, "GET", unit_path("configuration", uid)), indent=2, ensure_ascii=False))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="fritz.box")
@@ -131,10 +139,14 @@ def main() -> None:
     parser.add_argument("--uid", help="unit to change (use with --comfort/--eco)")
     parser.add_argument("--comfort", type=float, help="new comfort temperature in °C (0.5 steps)")
     parser.add_argument("--eco", type=float, help="new eco temperature in °C (0.5 steps)")
+    parser.add_argument("--put", metavar="UID", help="send the JSON file given with --json as PUT body to one unit")
+    parser.add_argument("--json", metavar="FILE", help="request body for --put")
     args = parser.parse_args()
 
     if (args.comfort is not None or args.eco is not None) and not args.uid:
         parser.error("--comfort/--eco require --uid")
+    if bool(args.put) != bool(args.json):
+        parser.error("--put and --json must be used together")
 
     password = os.environ.get("FRITZ_PASSWORD") or getpass.getpass("FRITZ!Box password: ")
     sid = login(args.host, args.user, password)
@@ -145,6 +157,8 @@ def main() -> None:
                     api(args.host, sid, "GET", unit_path("configuration", args.get)), indent=2, ensure_ascii=False
                 )
             )
+        elif args.put:
+            put_json(args.host, sid, args.put, args.json)
         elif args.uid:
             set_temperatures(args.host, sid, args.uid, args.comfort, args.eco)
         else:

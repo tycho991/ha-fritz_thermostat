@@ -13,6 +13,11 @@ import aiohttp
 
 INVALID_SID = "0000000000000000"
 TIMEOUT = aiohttp.ClientTimeout(total=10)
+# REST API error code "no permission / not enough rights". Reported to come with HTTP 400
+# for an expired SID and for missing rights alike, instead of 401/403.
+ERROR_NO_PERMISSION = 3001
+# Longest error text of the FRITZ!Box shown in messages
+MAX_ERROR_DETAIL = 300
 
 
 class FritzError(Exception):
@@ -25,6 +30,73 @@ class FritzConnectionError(FritzError):
 
 class FritzAuthError(FritzError):
     """Login failed or missing user rights."""
+
+
+class FritzRequestError(FritzConnectionError):
+    """The FRITZ!Box rejected a request (HTTP 4xx, not access denied), e.g. an invalid timer."""
+
+    def __init__(self, method: str, path: str, status: int, body: str) -> None:
+        super().__init__(f"{method} {path} failed: HTTP {status} {body}")
+        self.status = status
+        self.body = body
+
+    @property
+    def detail(self) -> str:
+        """Messages of the documented error body {"errors": [{code, field, message}]}, else the raw body."""
+        messages = []
+        for error in _errors(self.body):
+            if isinstance(error, dict):
+                message = str(error.get("message") or f"error {error.get('code')}")
+                messages.append(f"{message} ({error['field']})" if error.get("field") else message)
+            else:
+                messages.append(str(error))
+        return "; ".join(messages) or self.body.strip()
+
+
+def describe_error(err: FritzError) -> str:
+    """Short readable description of an error, e.g. ``HTTP 400: message (field)``."""
+    if isinstance(err, FritzRequestError):
+        detail = err.detail
+        if len(detail) > MAX_ERROR_DETAIL:
+            detail = detail[:MAX_ERROR_DETAIL] + "…"
+        return f"HTTP {err.status}: {detail}" if detail else f"HTTP {err.status}"
+    return str(err)
+
+
+def _errors(body: str) -> list[Any]:
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return []
+    errors = data.get("errors") if isinstance(data, dict) else None
+    return errors if isinstance(errors, list) else []
+
+
+def _is_access_denied(status: int, body: str) -> bool:
+    if status in (401, 403):
+        return True
+    return status == 400 and any(
+        isinstance(error, dict) and error.get("code") == ERROR_NO_PERMISSION for error in _errors(body)
+    )
+
+
+def is_group_unit(unit: dict[str, Any]) -> bool:
+    """A Fritzbox group: ``isGroupUnit``, or the unit type in case a version leaves the flag out."""
+    return bool(unit.get("isGroupUnit")) or unit.get("unitType") == "thermostatGroup"
+
+
+def thermostats_from_units(units: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Thermostat units keyed by UID; groups also have a thermostatInterface and are left out."""
+    return {
+        unit["UID"]: unit
+        for unit in units
+        if "thermostatInterface" in (unit.get("interfaces") or {}) and not is_group_unit(unit)
+    }
+
+
+def groups_from_units(units: list[dict[str, Any]]) -> dict[str, str]:
+    """Names of the group units keyed by UID."""
+    return {unit["UID"]: unit.get("name") or unit["UID"] for unit in units if is_group_unit(unit)}
 
 
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:
@@ -75,26 +147,47 @@ class FritzSmartHomeApi:
         headers = {"Authorization": f"AVM-SID {self._sid}"}
         try:
             async with self._session.request(method, url, json=payload, headers=headers, timeout=TIMEOUT) as resp:
-                if resp.status in (401, 403):
-                    # SID expired or user lacks rights: log in again once
-                    self._sid = None
-                    if retry:
-                        return await self._request(method, path, payload, retry=False)
-                    raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
-                if resp.status >= 400:
-                    raise FritzConnectionError(f"{method} {path} failed: HTTP {resp.status} {await resp.text()}")
+                status = resp.status
                 text = await resp.text()
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FritzConnectionError(str(err)) from err
 
+        if _is_access_denied(status, text):
+            # SID expired or user lacks rights: log in again once
+            self._sid = None
+            if retry:
+                return await self._request(method, path, payload, retry=False)
+            raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
+        if 400 <= status < 500:
+            raise FritzRequestError(method, path, status, text)
+        if status >= 400:
+            raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
         return json.loads(text) if text else None
 
+    async def get_units(self) -> list[dict[str, Any]]:
+        """Return all units of overview/units (thermostats, groups, other devices)."""
+        return await self._request("GET", "overview/units") or []
+
     async def get_thermostats(self) -> dict[str, dict[str, Any]]:
-        """Return all thermostat units keyed by UID."""
-        units = await self._request("GET", "overview/units")
-        return {unit["UID"]: unit for unit in units or [] if "thermostatInterface" in unit.get("interfaces", {})}
+        """Return all thermostat units keyed by UID, without groups."""
+        return thermostats_from_units(await self.get_units())
 
     async def set_temperature(self, uid: str, key: str, celsius: float) -> None:
         """Set comfortTemperature or reducedTemperature of a thermostat unit."""
         payload = {"interfaces": {"thermostatInterface": {key: {"mode": "temperature", "celsius": celsius}}}}
         await self._request("PUT", f"configuration/units/{quote(uid)}", payload)
+
+    async def get_unit_config(self, uid: str) -> dict[str, Any]:
+        """Return the full configuration of one unit, including its timer."""
+        return await self._request("GET", f"configuration/units/{quote(uid)}")
+
+    async def set_timer(self, uid: str, mode: str, entries: list[dict[str, Any]] | None = None) -> None:
+        """Set the timer mode of a unit ("weekly" or "disabled"), with the weekly list if given."""
+        timer: dict[str, Any] = {"timerMode": mode}
+        if entries is not None:
+            timer["weekly"] = entries
+        await self._request("PUT", f"configuration/units/{quote(uid)}", {"timer": timer})
+
+    async def set_weekly_timer(self, uid: str, entries: list[dict[str, Any]]) -> None:
+        """Replace the weekly timer of a unit and switch the timer to weekly mode."""
+        await self.set_timer(uid, "weekly", entries)

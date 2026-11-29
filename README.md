@@ -28,6 +28,8 @@ from dashboards, scripts and automations.
 
 - Two entities per thermostat: **Comfort temperature** and **Eco temperature**
   (8–28 °C, 0.5 °C steps)
+- Actions to **read and replace the weekly schedule** stored on the Fritzbox
+- **Schedule** sensor (current phase, schedule, next change) and **Schedule active** switch
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -88,9 +90,12 @@ Every thermostat appears as a device with two entities in the **Configuration** 
 |---|---|
 | `number.<thermostat>_comfort_temperature` | Comfort temperature (schedule "heating" periods) |
 | `number.<thermostat>_eco_temperature` | Eco temperature (schedule "setback" periods) |
+| `sensor.<thermostat>_schedule` | Current phase of the weekly schedule: `comfort`, `eco` or `off` |
+| `switch.<thermostat>_schedule_active` | Switches the weekly schedule on or off |
 
 The entity IDs depend on the thermostat name and the language of your Home Assistant at the
-time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`.
+time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`,
+`sensor.living_room_zeitplan` and `switch.living_room_zeitplan_aktiv`.
 
 ### Dashboard card
 
@@ -140,6 +145,145 @@ automation:
         data:
           value: 21.5
 ```
+
+### Weekly schedule
+
+The weekly schedule of a thermostat is stored on the Fritzbox and keeps running when
+Home Assistant is off. Two actions read and replace it. As target you can use a thermostat
+device, an area or any entity of the thermostat (e.g. its comfort temperature).
+
+A schedule lists the **comfort windows** per weekday; the rest of the week uses the eco
+temperature:
+
+```yaml
+action: fritzbox_thermostat_presets.get_schedule
+target:
+  entity_id: number.living_room_comfort_temperature
+response_variable: plan
+```
+
+```yaml
+# Response
+thermostats:
+  <device_id>:
+    name: Living room
+    enabled: true          # false if the schedule is switched off in the Fritzbox
+    schedule:
+      monday: ["06:00-08:00", "17:00-22:00"]
+      tuesday: ["06:00-08:00", "17:00-22:00"]
+      wednesday: ["06:00-08:00", "17:00-22:00"]
+      thursday: ["06:00-08:00", "17:00-22:00"]
+      friday: ["06:00-08:00", "15:00-23:00"]
+      saturday: ["08:00-23:00"]
+      sunday: ["08:00-22:00"]
+```
+
+`set_schedule` replaces the complete schedule of every target and switches the schedule on:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: living_room
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "22:00-01:00"]   # until 01:00 on Saturday
+    saturday: ["08:00-23:00"]
+    sunday: []                               # eco all day
+response_variable: backup
+```
+
+Rules (checked before anything is sent to the Fritzbox):
+
+- All seven weekdays are required; an empty list means eco all day.
+- Times in 15-minute steps, format `HH:MM-HH:MM`, `24:00` is allowed as end.
+- A window that ends before it starts continues into the next day (Sunday into Monday).
+- Windows must not overlap; touching windows are joined.
+- At most 4 changes to comfort and 4 changes to eco per day.
+- At least one comfort window per week.
+
+When reading, windows are split at midnight (`22:00-24:00` on one day, `00:00-01:00` on the
+next). The output of `get_schedule` can be passed to `set_schedule` unchanged, e.g. to copy a
+schedule to another thermostat.
+
+The previous schedule is returned as `previous.<device_id>` and written to the log, so you can
+restore it by passing `backup.previous.<device_id>.schedule` to `set_schedule` again.
+Comfort and eco temperatures are not changed by these actions.
+
+#### Schedule sensor and switch
+
+`sensor.<thermostat>_schedule` shows which phase the schedule plans right now:
+
+| State | Meaning |
+|---|---|
+| `comfort` | Inside a comfort window |
+| `eco` | Outside the comfort windows |
+| `off` | The schedule is switched off (manual control at the thermostat) |
+
+| Attribute | Content |
+|---|---|
+| `schedule` | Comfort windows per weekday, same format as `get_schedule`; also shown while the schedule is off, as long as the Fritzbox keeps it |
+| `next_change` | Time of the next change, with time zone; empty when the schedule is off or always comfort |
+| `next_phase` | Phase after `next_change`: `comfort` or `eco` |
+| `fritzbox_group` | Name of the Fritzbox group the thermostat belongs to, empty without a group (see [Fritzbox groups](#fritzbox-groups)) |
+
+The sensor changes its state at the switch times on its own; it does not wait for the next poll
+of the Fritzbox. The schedule is read every 10 minutes and right after `set_schedule`.
+
+`switch.<thermostat>_schedule_active` is on while the Fritzbox runs the weekly schedule
+(`timerMode: weekly`). Switching it off sets the timer to `disabled`: the thermostat keeps its
+current temperature until you change it at the device. Comfort and eco temperatures, holidays
+and the summer period stay as they are.
+
+Home Assistant remembers the last valid schedule it read for every thermostat, also across
+restarts. When switching on, it sends the schedule the Fritzbox still has; if the Fritzbox
+dropped it while the schedule was off, the remembered one is written back. If neither is known,
+you get an error and should set a schedule with `set_schedule`. The remembered schedules are
+part of the diagnostics and are deleted when you remove the integration.
+
+Limits:
+
+- The sensor shows the phase **according to the schedule**, not the actual state of the
+  thermostat. Holidays, the summer period, a manual change at the device, an open window or
+  boost are not taken into account.
+- The phase is calculated in the time zone of Home Assistant. It must be the same as the time
+  zone of the Fritzbox.
+
+### Fritzbox groups
+
+Thermostat groups of the Fritzbox do **not** become devices in Home Assistant; devices that
+older versions created for groups are removed when the integration starts. Every thermostat
+in a group stays a device of its own with all its entities, and actions and the switch only
+read and write the timer of that thermostat.
+
+The Fritzbox keeps a separate timer for a group and for each member, and the thermostat runs
+its own. The Fritzbox user interface, however, shows and edits the plan of the **group**: after
+`set_schedule` on a member it still shows the old plan, and saving the group there probably
+writes the group's plan back to the members. The sensor attribute `fritzbox_group` tells you
+that a thermostat is in a group. If you manage schedules in Home Assistant, it is easiest to
+delete the groups in the Fritzbox and use areas instead: an action with an area as target
+writes all thermostats in it:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: living_room
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "17:00-23:00"]
+    saturday: ["08:00-23:00"]
+    sunday: ["08:00-22:00"]
+```
+
+A device the Fritzbox no longer reports (a deleted thermostat or group) stays unavailable and
+can be removed with **Delete** on its device page.
 
 ## Troubleshooting
 

@@ -18,5 +18,8 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
-        "thermostats": entry.runtime_data.data,
+        "thermostats": entry.runtime_data.presets.data,
+        "groups": entry.runtime_data.presets.groups,
+        "unit_configurations": entry.runtime_data.schedule.data,
+        "remembered_schedules": entry.runtime_data.schedule.remembered,
     }

@@ -5,6 +5,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Thermostat groups of the Fritzbox no longer become devices. Their comfort/eco
+  entities (from 0.1.x) are removed; use the member thermostats or an area instead.
+
+### Added
+
+- Action `get_schedule`: read the weekly schedule of thermostats as comfort windows per weekday.
+- Action `set_schedule`: replace the complete weekly schedule on the Fritzbox, with checks of the
+  REST API rules before sending and the previous schedule as response and in the log.
+- Unit configurations (incl. weekly timer) are polled every 10 minutes and included in the diagnostics.
+- Sensor "Schedule" per thermostat: current phase of the weekly schedule (`comfort`, `eco`, `off`)
+  with the attributes `schedule`, `next_change` and `next_phase`; changes at the switch times
+  without polling the Fritzbox.
+- Switch "Schedule active" per thermostat: switches the weekly schedule on (`weekly`) or off
+  (`disabled`). The last valid schedule is remembered across restarts and written back when
+  switching on, in case the Fritzbox dropped it.
+- The remembered schedules are included in the diagnostics.
+- Attribute `fritzbox_group` of the schedule sensor: the Fritzbox group of the thermostat.
+- Devices the Fritzbox no longer reports can be deleted in Home Assistant.
+
+### Fixed
+
+- Log in again when the Fritzbox answers HTTP 400 with error code 3001 ("no permission"), which
+  it reportedly uses for an expired session instead of 401/403, e.g. after a Fritzbox restart.
+- Show the error messages of the Fritzbox instead of the raw JSON response.
+- The schedule actions no longer use `DeviceEntry.config_entries`, which is deprecated since
+  Home Assistant 2026.10 and stops working in 2027.10.
+
 ## [0.1.3] - 2026-11-09
 
 ### Changed

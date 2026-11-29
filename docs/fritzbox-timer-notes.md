@@ -138,6 +138,21 @@ before, comfort/eco, timer and summer period were unchanged throughout.
 | `endTime` 10:00, `startTime` 526980 | Accepted |
 | `deleteAfterEndActive: true` | Accepted, stored as `false` |
 
+### Real test of the holiday actions (ha-dev, HA 2026.10.2, change `add-holiday-absence`)
+
+Done on 2026-11-29 at 18:50 against the same FRITZ!DECT 301, target the comfort entity of the
+thermostat. Afterwards the holiday periods were empty with `mode: unknown` again; comfort/eco,
+timer and summer period were unchanged.
+
+| Check | Result |
+|---|---|
+| `start_absence` without temperature, none known | Refused: "… has no holiday temperature yet", nothing sent |
+| `set_holiday` 20 Dec 08:00 – `2027-01-03`, 16 °C | Box: `startTime` 510240, `endTime` 4320, 16 °C; *Holiday active* off with the period 2026-12-20T08:00 – 2027-01-04T00:00; *Holiday temperature* 16 |
+| `start_absence` until the next full hour, without temperature | Box: second period 18:00–19:00, temperature kept; *Holiday active* on right after the action |
+| `end_absence` | Only the running period removed; *Holiday active* off right after the action |
+| `clear_holidays` | Box without periods and temperature (`mode: unknown`); *Holiday temperature* keeps 16 (remembered) |
+| Log | The previous periods of every write are logged; no errors |
+
 ### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
 
 The groups had already been deleted on the box (see [Groups](#groups)), so the old group devices

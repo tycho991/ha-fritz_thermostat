@@ -95,13 +95,14 @@ Grundlage ist `main` ab 0.2.0. Gruppe 1 braucht die echte Box. Vor jedem Schreib
 
 ## 6. Integrationsprüfung
 
-- [ ] 6.1 Gesamte Testsuite, ruff, hassfest und `openspec validate add-holiday-absence --strict`. Prüfen: alles grün, auch die CI-Workflows `Tests` und `Validate` auf dem Branch.
-- [ ] 6.2 Echttest in `ha-dev`, nach Freigabe und mit benanntem Thermostat:
+- [x] 6.1 Gesamte Testsuite, ruff, hassfest und `openspec validate add-holiday-absence --strict`. Prüfen: alles grün, auch die CI-Workflows `Tests` und `Validate` auf dem Branch.
+- [x] 6.2 Echttest in `ha-dev`, nach Freigabe und mit benanntem Thermostat:
   - Mit `set_holiday` einen künftigen Zeitraum mit Temperatur setzen und in der Fritzbox-Oberfläche vergleichen.
   - `start_absence` bis zur nächsten vollen Stunde: *Urlaub aktiv* wird an.
   - `end_absence`: *Urlaub aktiv* wird aus.
   - `clear_holidays`.
   - Prüfen: Zeiträume und Temperatur in der Oberfläche stimmen. Am Ende ist der Ausgangszustand wiederhergestellt. Das Ergebnis ist in `docs/fritzbox-timer-notes.md` ergänzt.
+  - Ergebnis: Zeiträume und Temperatur über die REST-API der Box verglichen (`configuration/units`), nicht per Blick in die Fritzbox-Oberfläche; alles stimmte.
 
 ## Workflow follow-up
 

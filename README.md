@@ -30,6 +30,8 @@ from dashboards, scripts and automations.
   (8–28 °C, 0.5 °C steps)
 - Actions to **read and replace the weekly schedule** stored on the Fritzbox
 - **Schedule** sensor (current phase, schedule, next change) and **Schedule active** switch
+- **Holidays and absence** with actions, a **Holiday active** sensor and a **Holiday temperature**
+  entity; ended holidays are cleaned up automatically
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -92,10 +94,13 @@ Every thermostat appears as a device with two entities in the **Configuration** 
 | `number.<thermostat>_eco_temperature` | Eco temperature (schedule "setback" periods) |
 | `sensor.<thermostat>_schedule` | Current phase of the weekly schedule: `comfort`, `eco` or `off` |
 | `switch.<thermostat>_schedule_active` | Switches the weekly schedule on or off |
+| `binary_sensor.<thermostat>_holiday_active` | On while a holiday period of the Fritzbox is running |
+| `number.<thermostat>_holiday_temperature` | Holiday temperature for all holiday periods |
 
 The entity IDs depend on the thermostat name and the language of your Home Assistant at the
 time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`,
-`sensor.living_room_zeitplan` and `switch.living_room_zeitplan_aktiv`.
+`sensor.living_room_zeitplan`, `switch.living_room_zeitplan_aktiv`,
+`binary_sensor.living_room_urlaub_aktiv` and `number.living_room_urlaubstemperatur`.
 
 ### Dashboard card
 
@@ -252,6 +257,86 @@ Limits:
 - The phase is calculated in the time zone of Home Assistant. It must be the same as the time
   zone of the Fritzbox.
 
+### Holidays and absence
+
+The Fritzbox stores up to 4 holiday periods per thermostat and runs them on its own, also when
+Home Assistant is down: during a holiday the thermostat holds the holiday temperature instead of
+the weekly schedule. Four actions change these periods; like the schedule actions they take
+devices, areas or entities as target and change every thermostat on its own.
+
+| Action | What it does |
+|---|---|
+| `set_holiday` | Adds a period from `start` to `end`, optionally with `temperature` |
+| `start_absence` | Holiday from the current full hour `until` a time or date; if a holiday is already running, its end is moved instead |
+| `end_absence` | Removes the running period, e.g. when you come back early; other periods stay |
+| `clear_holidays` | Deletes all periods, or only those starting on the date `start` |
+
+Start and end are full hours. A date without time means until the end of that day, so
+`end: "2027-01-03"` lasts until 4 January 00:00.
+
+```yaml
+# Everybody leaves for the holidays: absent until the end of 28 December
+action: fritzbox_thermostat_presets.start_absence
+target:
+  area_id: apartment
+data:
+  until: "2026-12-28"
+  temperature: 16
+```
+
+```yaml
+# Back home early
+action: fritzbox_thermostat_presets.end_absence
+target:
+  area_id: apartment
+```
+
+```yaml
+action: fritzbox_thermostat_presets.set_holiday
+target:
+  entity_id: number.living_room_comfort_temperature
+data:
+  start: "2026-12-20 08:00:00"
+  end: "2027-01-03"
+```
+
+**Holiday temperature:** the Fritzbox has one holiday temperature per thermostat for all its
+periods. `temperature` sets it; without it the temperature stored on the Fritzbox is kept. The
+Fritzbox forgets the temperature once a thermostat has no periods left, so Home Assistant
+remembers the last one and uses it for the next holiday. The very first holiday of a thermostat
+needs a temperature.
+
+**Checks before sending:** the actions refuse, without writing anything, a fifth period,
+overlapping periods, a period overlapping an enabled summer period of the thermostat, start or
+end not on the full hour, an end that is not in the future, periods of a year or longer or
+starting more than a year ahead, and temperatures outside 8–28 °C or not in 0.5 °C steps. If
+one of several targets breaks a rule, no thermostat is changed. The previous periods are written
+to the log.
+
+**Ended periods are deleted:** the Fritzbox stores holidays without a year and does not delete
+them after they end, so last year's Christmas holiday would apply again. Home Assistant
+therefore remembers which year each period belongs to and deletes ended periods from the
+Fritzbox with the next poll (every 10 minutes), also after a restart. A period it sees for the
+first time is taken as running or upcoming: a holiday that was entered in the Fritzbox user
+interface and already ended while Home Assistant was off is taken as next year's and stays until
+you delete it with `clear_holidays`.
+
+`binary_sensor.<thermostat>_holiday_active` is on while the Fritzbox reports a running holiday
+(`isHolidayActive`, polled every 60 seconds). Its attributes:
+
+| Attribute | Content |
+|---|---|
+| `periods` | Holiday periods of the thermostat sorted by start, each with `start` and `end` (time with time zone and the year Home Assistant assigned) |
+| `temperature` | Holiday temperature stored on the Fritzbox, empty without periods |
+
+`number.<thermostat>_holiday_temperature` shows the holiday temperature of the Fritzbox, or the
+remembered one when the thermostat has no periods. Setting it changes the temperature of all
+periods; without periods nothing is sent and the value is used for the next holiday.
+
+Changing holidays needs the right **FRITZ!Box Einstellungen** (FRITZ!Box settings), like the
+schedule. Times are converted in the time zone of Home Assistant, which must be the same as the
+time zone of the Fritzbox.
+
 ### Fritzbox groups
 
 Thermostat groups of the Fritzbox do **not** become devices in Home Assistant; devices that
@@ -351,8 +436,8 @@ docker run --rm -v "$PWD:/repo" -w /repo python:3.14-slim \
 
 This repository is a fork of
 [tombrain/fritzbox-thermostat-presets](https://github.com/tombrain/fritzbox-thermostat-presets).
-It extends the integration with the thermostat's **weekly schedule** (read and write) and,
-later, holiday periods and a Lovelace card. The domain `fritzbox_thermostat_presets` is kept
+It extends the integration with the thermostat's **weekly schedule** (read and write), its
+**holiday periods** and, later, a Lovelace card. The domain `fritzbox_thermostat_presets` is kept
 so the changes can be offered upstream; installing this fork replaces the original integration.
 
 Upstream changes are merged with:

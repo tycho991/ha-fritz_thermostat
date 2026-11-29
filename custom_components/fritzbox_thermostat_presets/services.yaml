@@ -20,3 +20,61 @@ set_schedule:
         sunday: ["08:00-22:00"]
       selector:
         object:
+
+set_holiday:
+  target:
+    entity:
+      integration: fritzbox_thermostat_presets
+  fields:
+    start:
+      required: true
+      example: "2026-12-20 08:00:00"
+      selector:
+        datetime:
+    end:
+      required: true
+      example: "2027-01-03"
+      selector:
+        datetime:
+    temperature:
+      example: 16
+      selector:
+        number:
+          min: 8
+          max: 28
+          step: 0.5
+          unit_of_measurement: "°C"
+
+start_absence:
+  target:
+    entity:
+      integration: fritzbox_thermostat_presets
+  fields:
+    until:
+      required: true
+      example: "2026-12-28"
+      selector:
+        datetime:
+    temperature:
+      example: 16
+      selector:
+        number:
+          min: 8
+          max: 28
+          step: 0.5
+          unit_of_measurement: "°C"
+
+end_absence:
+  target:
+    entity:
+      integration: fritzbox_thermostat_presets
+
+clear_holidays:
+  target:
+    entity:
+      integration: fritzbox_thermostat_presets
+  fields:
+    start:
+      example: "2027-02-10"
+      selector:
+        date:

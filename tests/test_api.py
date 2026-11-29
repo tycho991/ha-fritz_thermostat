@@ -252,3 +252,50 @@ def test_describe_error() -> None:
     long = describe_error(FritzRequestError("PUT", "x", 400, "x" * 500))
     assert long == "HTTP 400: " + "x" * 300 + "…"
     assert describe_error(FritzConnectionError("timeout")) == "timeout"
+
+
+@pytest.mark.parametrize(
+    ("periods", "temperature", "holiday"),
+    [
+        (
+            [{"startTime": 510240, "endTime": 4320}],
+            16.0,
+            {
+                "periods": [{"startTime": 510240, "endTime": 4320}],
+                "temperature": {"mode": "temperature", "celsius": 16.0},
+            },
+        ),
+        ([{"startTime": 510240, "endTime": 4320}], None, {"periods": [{"startTime": 510240, "endTime": 4320}]}),
+        ([], None, {"periods": []}),
+    ],
+)
+async def test_set_holiday_periods_payload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, periods: list, temperature: float | None, holiday: dict
+) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    await api.set_holiday_periods(UID, periods, temperature)
+
+    method, url, payload, _ = aioclient_mock.mock_calls[-1]
+    assert (method, str(url)) == ("PUT", UNIT_URL)
+    assert payload == {"interfaces": {"thermostatInterface": {"holidayPeriods": holiday}}}
+
+
+async def test_set_holiday_periods_box_error(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Real error body of the box (2026-11-29) for overlapping periods."""
+    _logged_in(aioclient_mock)
+    body = (
+        '{"errors":[{"message":"item conflict: \'holidayPeriod #1\' and \'holidayPeriod #2\' are overlapping",'
+        '"field":"holidayPeriods","code":2007}]}'
+    )
+    aioclient_mock.put(UNIT_URL, status=400, text=body)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzRequestError) as excinfo:
+        await api.set_holiday_periods(UID, [], 16)
+
+    assert describe_error(excinfo.value) == (
+        "HTTP 400: item conflict: 'holidayPeriod #1' and 'holidayPeriod #2' are overlapping (holidayPeriods)"
+    )

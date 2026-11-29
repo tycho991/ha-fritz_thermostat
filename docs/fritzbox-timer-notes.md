@@ -52,18 +52,21 @@ then reports missing rights. Error messages show `message (field)` instead of th
 | Deleting a group | `DELETE /configuration/groups/{UID}` (HTTP 200 `{}`) removes the group only: the members stay paired, keep their name, their own timer (incl. `timerMode`), comfort/eco, holiday and summer period; their `groupUid` becomes `""`. Not to be confused with `DELETE /configuration/devices/{UID}`, which unpairs a device. | Own box |
 | Setups | Groups are common: in the own home every room is a thermostat group, also with only one member. | Own box |
 
-## Holiday periods (for the holiday change)
+## Holiday periods
 
 | Topic | Finding | Source |
 |---|---|---|
-| Schema | `interfaces.thermostatInterface.holidayPeriods = {temperature: {mode, celsius}, periods: [{startTime, endTime, deleteAfterEndActive}]}`, at most 4 periods, one shared temperature (8–28 °C, 0.5 steps). | Spec |
-| Time | Minutes since 1 January 00:00 without year; 29 February is always counted. Multiple of 60, maximum 526980 (31 Dec 23:00). `endTime` only sets the day: the period lasts until the end of that day. `startTime > endTime` spans New Year. | Spec |
-| Changes | Only by writing the whole `periods` list. `periods: []` clears all and works without a temperature. A `PUT` without a stored temperature fails with code 1009. | Spec, Others |
-| Overlap | Periods must not overlap each other or an enabled `summerPeriod`; the box also rejects periods touching the summer period. | Spec, Others |
-| `deleteAfterEndActive` | "TO BE DONE, NOT FUNCTIONAL". | Spec |
-| Recurrence | Not documented for holidays (only the summer period repeats every year). | – |
-| Device lock | The device is locked during a holiday. | Others (AHA documentation) |
-| Status | `isHolidayActive` and `isSummertimeActive` are read-only in `overview/units` and the configuration. | Spec |
+| Schema | `interfaces.thermostatInterface.holidayPeriods = {temperature: {mode, celsius}, periods: [{startTime, endTime, deleteAfterEndActive}]}`, at most 4 periods (more: HTTP 400, code 2002), one shared temperature (8–28 °C, 0.5 steps; outside: code 1002). | Spec, Own box |
+| Time | Minutes since 1 January 00:00 without year; 29 February is always counted. `startTime` must be a multiple of 60 (else code 1000); maximum 526980 (31 Dec 23:00). | Spec, Own box |
+| End | **`endTime` is an exact time, not "until the end of that day" as the spec says.** A period 00:00–17:00 today was inactive at 17:59; a period 17:00–18:00 was active and `nextChange` pointed to 18:00. An `endTime` of 10:00 is accepted and stored. | Own box |
+| New Year | The box compares raw minutes: `startTime > endTime` spans New Year, also on the same day. 1 Dec 08:00 with `endTime` 1 Dec 00:00 is a period of almost a year (it overlaps a period in February). | Own box |
+| Overlap | Overlapping periods are rejected (HTTP 400, code 2007, `item conflict: 'holidayPeriod #1' and 'holidayPeriod #2' are overlapping`). Overlap is checked in minutes: a period starting 3 Jan 10:00 next to one with `endTime` 3 Jan 00:00 is accepted. Periods must not overlap an enabled `summerPeriod` either (not checked on the own box: the test device has no summer period). | Spec, Own box |
+| Partial `PUT` | Merges inside `holidayPeriods`: only `periods` keeps the temperature, only `temperature` keeps the periods. Comfort/eco, timer and summer period stay unchanged. | Own box |
+| Temperature without periods | **Not stored**: `periods: []` resets the temperature to `mode: unknown`, also when a temperature is sent along. A `PUT` with periods but without a stored temperature fails with code 1009. `mode: unknown` cannot be written (code 1000). | Own box |
+| `deleteAfterEndActive` | "TO BE DONE, NOT FUNCTIONAL"; `true` is accepted but stored as `false`. | Spec, Own box |
+| Effect | A period starting in the current hour applies at once (`isHolidayActive: true`, set point = holiday temperature, `nextChange` = end of the period). Removing the running period returns to the plan at once. The device is not locked (`isLockedDeviceLocal` stays `false`). | Own box |
+| Recurrence | Not documented and not checked (needs a period ending overnight); the integration deletes ended periods itself. | – |
+| Status | `isHolidayActive` and `isSummertimeActive` are read-only in `overview/units` and the configuration. | Spec, Own box |
 
 ## Other
 
@@ -76,6 +79,7 @@ then reports missing rights. Error messages show `message (field)` instead of th
 ### Known spec errors
 
 - `summerPeriod`: "525600 → 31st December 23:00" is wrong; 525600 is 31 December 00:00.
+- `holidayPeriods.endTime`: documented as day-only ("until the end of that day"); the box uses it as an exact time.
 - 8.20 schema field `isAdaptiveRunning` vs. `isAdaptiveActive` in the examples (renamed in 8.50).
 - No HTTP status codes are documented (see [Errors](#errors)).
 
@@ -112,6 +116,42 @@ summer period were unchanged throughout.
 | Switch off | Box reports `disabled` and keeps the list; switch off, sensor `off`, `schedule` still shown |
 | Switch on | Box reports `weekly` with the unchanged original list; sensor back to the current phase |
 | Fritzbox UI | Shows the plan of the group, see [Groups](#groups) |
+
+### Holiday periods on the own box (change `add-holiday-absence`)
+
+Done on 2026-11-29 between 17:56 and 18:00 against one FRITZ!DECT 301 without group and without
+summer period, with a script on the functions of `tools/fritz_probe.py`. Each step wrote
+`holidayPeriods` only; afterwards the holiday periods were empty again with `mode: unknown` as
+before, comfort/eco, timer and summer period were unchanged throughout.
+
+| Check | Result |
+|---|---|
+| Temperature and a future period (20 Dec 08:00 – 3 Jan) | HTTP 200 `{}`; stored with `deleteAfterEndActive: false`; other settings unchanged |
+| Only `periods` / only `temperature` | Each keeps the other part |
+| Temperature with `periods: []` | Temperature reset to `mode: unknown` |
+| Period from the current full hour until today 00:00 | Accepted as a period across New Year (almost a year); active at once, set point 16 °C |
+| Period 00:00–17:00 today, at 17:59 | Inactive |
+| Period 17:00–18:00 today, at 17:59 | Active, set point 16 °C, `nextChange` 18:00 back to 20 °C |
+| Remove the running period | Inactive at once, set point back to the plan |
+| Overlap / 5 periods / `startTime` not on the hour / 30 °C | HTTP 400, codes 2007 / 2002 / 1000 / 1002 |
+| Start on the end day of another (after its `endTime`), start the day after | Accepted |
+| `endTime` 10:00, `startTime` 526980 | Accepted |
+| `deleteAfterEndActive: true` | Accepted, stored as `false` |
+
+### Real test of the holiday actions (ha-dev, HA 2026.10.2, change `add-holiday-absence`)
+
+Done on 2026-11-29 at 18:50 against the same FRITZ!DECT 301, target the comfort entity of the
+thermostat. Afterwards the holiday periods were empty with `mode: unknown` again; comfort/eco,
+timer and summer period were unchanged.
+
+| Check | Result |
+|---|---|
+| `start_absence` without temperature, none known | Refused: "… has no holiday temperature yet", nothing sent |
+| `set_holiday` 20 Dec 08:00 – `2027-01-03`, 16 °C | Box: `startTime` 510240, `endTime` 4320, 16 °C; *Holiday active* off with the period 2026-12-20T08:00 – 2027-01-04T00:00; *Holiday temperature* 16 |
+| `start_absence` until the next full hour, without temperature | Box: second period 18:00–19:00, temperature kept; *Holiday active* on right after the action |
+| `end_absence` | Only the running period removed; *Holiday active* off right after the action |
+| `clear_holidays` | Box without periods and temperature (`mode: unknown`); *Holiday temperature* keeps 16 (remembered) |
+| Log | The previous periods of every write are logged; no errors |
 
 ### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
 

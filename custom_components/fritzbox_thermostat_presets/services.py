@@ -155,12 +155,17 @@ def _device_config_entry_ids(device: dr.DeviceEntry) -> list[str]:
     return list(device.config_entries)  # pragma: no cover - older Home Assistant
 
 
-def _raise_errors(errors: list[tuple[Thermostat, FritzError]], translation_key: str, rights_hint: bool = True) -> None:
+def _raise_errors(
+    errors: list[tuple[Thermostat, FritzError]],
+    translation_key: str,
+    rights_hint: bool = True,
+    rights_key: str = "schedule_missing_rights",
+) -> None:
     denied = [thermostat.name for thermostat, err in errors if isinstance(err, FritzAuthError)]
     if denied and rights_hint:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="schedule_missing_rights",
+            translation_key=rights_key,
             translation_placeholders={"thermostats": ", ".join(denied)},
         )
     details = "; ".join(f"{thermostat.name}: {describe_error(err)}" for thermostat, err in errors)

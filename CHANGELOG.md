@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Actions `set_holiday`, `start_absence`, `end_absence` and `clear_holidays`: add, start, extend,
+  end and delete the holiday periods stored on the Fritzbox for one or more thermostats, with
+  checks of the REST API rules before sending and the previous periods in the log.
+- Ended holiday periods are deleted from the Fritzbox automatically, so they do not apply again
+  next year; the year of each period is remembered across restarts.
+- Binary sensor "Holiday active" per thermostat with the attributes `periods` (start and end
+  with year) and `temperature`.
+- Number "Holiday temperature" per thermostat. The last holiday temperature is remembered,
+  because the Fritzbox drops it when a thermostat has no periods left.
+- Holiday periods and the remembered holiday data are included in the diagnostics.
+
 ## [0.2.0] - 2026-11-29
 
 ### Changed

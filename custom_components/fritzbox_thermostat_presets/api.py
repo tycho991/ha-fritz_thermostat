@@ -191,3 +191,17 @@ class FritzSmartHomeApi:
     async def set_weekly_timer(self, uid: str, entries: list[dict[str, Any]]) -> None:
         """Replace the weekly timer of a unit and switch the timer to weekly mode."""
         await self.set_timer(uid, "weekly", entries)
+
+    async def set_holiday_periods(
+        self, uid: str, periods: list[dict[str, int]], temperature: float | None = None
+    ) -> None:
+        """Replace the holiday periods of a unit, with the shared holiday temperature if given.
+
+        The FRITZ!Box merges inside ``holidayPeriods``: without ``temperature`` the stored one is
+        kept, but an empty list resets it.
+        """
+        holiday: dict[str, Any] = {"periods": periods}
+        if temperature is not None:
+            holiday["temperature"] = {"mode": "temperature", "celsius": temperature}
+        payload = {"interfaces": {"thermostatInterface": {"holidayPeriods": holiday}}}
+        await self._request("PUT", f"configuration/units/{quote(uid)}", payload)

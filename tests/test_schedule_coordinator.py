@@ -1,7 +1,9 @@
 """Tests for the schedule coordinator and the diagnostics."""
 
+from datetime import datetime
 from typing import Any
 from unittest.mock import AsyncMock
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
@@ -199,3 +201,279 @@ async def test_remove_entry_deletes_remembered_schedules(
     await hass.async_block_till_done()
 
     assert store_key(config_entry) not in hass_storage
+
+
+# --- Holiday periods: year assignment, last temperature, cleanup ------------------------------
+
+
+def holiday_key(entry: MockConfigEntry) -> str:
+    return f"{DOMAIN}.{entry.entry_id}.holidays"
+
+
+def berlin(*args: int) -> datetime:
+    return datetime(*args, tzinfo=ZoneInfo("Europe/Berlin"))
+
+
+def with_holidays(periods: list[dict[str, int]], celsius: float | None = 16) -> dict[str, Any]:
+    config = load_unit_config()
+    temperature = {"mode": "temperature", "celsius": celsius} if periods and celsius else {"mode": "unknown"}
+    config["interfaces"]["thermostatInterface"]["holidayPeriods"] = {"periods": periods, "temperature": temperature}
+    return config
+
+
+CHRISTMAS = {"startTime": 510240, "endTime": 4320}  # 20 Dec 08:00 – 4 Jan 00:00
+FEBRUARY = {"startTime": 57600, "endTime": 61920}  # 10 Feb 00:00 – 13 Feb 00:00
+
+
+class HolidayBox:
+    """Holiday periods of one thermostat; an empty list drops the temperature like the real box."""
+
+    def __init__(self, periods: list[dict[str, int]], celsius: float | None = 16) -> None:
+        self.periods = periods
+        self.celsius = celsius if periods else None
+
+    def get_unit_config(self, uid: str) -> dict[str, Any]:
+        return with_holidays(self.periods, self.celsius)
+
+    def set_holiday_periods(self, uid: str, periods: list[dict[str, int]], temperature: float | None = None) -> None:
+        self.periods = periods
+        if temperature is not None:
+            self.celsius = temperature
+        if not periods:
+            self.celsius = None
+
+
+async def setup_holiday_box(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    entry: MockConfigEntry,
+    box: HolidayBox,
+    freezer: FrozenDateTimeFactory,
+    when: datetime,
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to(when)
+    mock_api.get_unit_config.side_effect = box.get_unit_config
+    mock_api.set_holiday_periods.side_effect = box.set_holiday_periods
+    await setup_integration(hass, entry)
+
+
+async def test_remembers_year_and_temperature(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([CHRISTMAS]), freezer, berlin(2026, 11, 29, 14))
+
+    stored = hass_storage[holiday_key(config_entry)]
+    assert stored["version"] == 1
+    assert stored["data"][UID] == {
+        "periods": [
+            {
+                "start_time": 510240,
+                "end_time": 4320,
+                "start": "2026-12-20T08:00:00+01:00",
+                "end": "2027-01-04T00:00:00+01:00",
+            }
+        ],
+        "temperature": 16.0,
+    }
+    schedule = config_entry.runtime_data.schedule
+    assert [(p.start, p.end) for p in schedule.periods[UID]] == [(berlin(2026, 12, 20, 8), berlin(2027, 1, 4))]
+    assert schedule.holiday_temperature(UID) == 16.0
+    mock_api.set_holiday_periods.assert_not_awaited()
+
+
+async def test_year_assignment_survives_restart(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A remembered period keeps its year even if it looks like next year's to a new observer."""
+    hass_storage[holiday_key(config_entry)] = {
+        "version": 1,
+        "key": holiday_key(config_entry),
+        "data": {
+            UID: {
+                "periods": [
+                    {
+                        "start_time": 57600,
+                        "end_time": 61920,
+                        "start": "2027-02-10T00:00:00+01:00",
+                        "end": "2027-02-13T00:00:00+01:00",
+                    }
+                ],
+                "temperature": 15.0,
+            }
+        },
+    }
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([FEBRUARY]), freezer, berlin(2027, 2, 11, 12))
+
+    schedule = config_entry.runtime_data.schedule
+    assert schedule.periods[UID][0].end == berlin(2027, 2, 13)
+    assert schedule.holiday_temperature(UID) == 16.0  # the box has one: it wins
+    assert schedule.remembered_temperature(UID) == 16.0
+
+
+async def test_unchanged_holidays_are_not_saved_again(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([CHRISTMAS]), freezer, berlin(2026, 11, 29, 14))
+    stored = hass_storage[holiday_key(config_entry)]
+    hass_storage[holiday_key(config_entry)] = marker = {**stored, "marker": True}
+
+    await config_entry.runtime_data.schedule.async_refresh()
+    assert hass_storage[holiday_key(config_entry)] is marker
+
+
+async def test_remove_entry_deletes_holiday_store(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([CHRISTMAS]), freezer, berlin(2026, 11, 29, 14))
+    assert holiday_key(config_entry) in hass_storage
+
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert holiday_key(config_entry) not in hass_storage
+
+
+async def test_deletes_ended_period(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    box = HolidayBox([CHRISTMAS, FEBRUARY])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2026, 12, 1, 12))
+    schedule = config_entry.runtime_data.schedule
+
+    freezer.move_to(berlin(2027, 1, 3, 23, 50))
+    await schedule.async_refresh()
+    mock_api.set_holiday_periods.assert_not_awaited()
+
+    freezer.move_to(berlin(2027, 1, 4, 0, 10))
+    calls = mock_api.get_unit_config.await_count
+    await schedule.async_refresh()
+
+    mock_api.set_holiday_periods.assert_awaited_once_with(UID, [FEBRUARY])
+    assert mock_api.get_unit_config.await_count == calls + 2  # regular read, read after deleting
+    assert box.periods == [FEBRUARY]
+    assert [p.key for p in schedule.periods[UID]] == [(57600, 61920)]
+    assert schedule.data[UID]["interfaces"]["thermostatInterface"]["holidayPeriods"]["periods"] == [FEBRUARY]
+
+
+async def test_last_period_deleted_keeps_temperature(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2026, 12, 1, 12))
+
+    freezer.move_to(berlin(2027, 1, 4, 0, 10))
+    await config_entry.runtime_data.schedule.async_refresh()
+
+    assert box.periods == [] and box.celsius is None
+    schedule = config_entry.runtime_data.schedule
+    assert schedule.periods[UID] == []
+    assert schedule.holiday_temperature(UID) == 16.0
+    assert hass_storage[holiday_key(config_entry)]["data"][UID]["temperature"] == 16.0
+
+
+async def test_deletes_ended_period_after_restart(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Home Assistant was off when the period ended: the remembered year tells it is over."""
+    hass_storage[holiday_key(config_entry)] = {
+        "version": 1,
+        "key": holiday_key(config_entry),
+        "data": {
+            UID: {
+                "periods": [
+                    {
+                        "start_time": 510240,
+                        "end_time": 4320,
+                        "start": "2026-12-20T08:00:00+01:00",
+                        "end": "2027-01-04T00:00:00+01:00",
+                    }
+                ],
+                "temperature": 16.0,
+            }
+        },
+    }
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2027, 1, 5, 9))
+
+    mock_api.set_holiday_periods.assert_awaited_once_with(UID, [])
+    assert box.periods == []
+
+
+async def test_failed_cleanup_is_retried(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2026, 12, 1, 12))
+    schedule = config_entry.runtime_data.schedule
+
+    freezer.move_to(berlin(2027, 1, 4, 0, 10))
+    mock_api.set_holiday_periods.side_effect = FritzConnectionError("busy")
+    await schedule.async_refresh()
+    await schedule.async_refresh()
+    warnings = [r for r in caplog.records if r.levelname == "WARNING" and "Could not delete ended" in r.message]
+    assert len(warnings) == 1
+    assert box.periods == [CHRISTMAS]
+    assert schedule.last_update_success
+
+    mock_api.set_holiday_periods.side_effect = box.set_holiday_periods
+    await schedule.async_refresh()
+    assert box.periods == []
+    assert mock_api.set_holiday_periods.await_count == 3
+
+
+async def test_no_cleanup_with_old_data(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2026, 12, 1, 12))
+
+    freezer.move_to(berlin(2027, 1, 4, 0, 10))
+    mock_api.get_unit_config.side_effect = FritzConnectionError("timeout")
+    await config_entry.runtime_data.schedule.async_refresh()
+
+    mock_api.set_holiday_periods.assert_not_awaited()
+
+
+async def test_diagnostics_contain_holidays(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([CHRISTMAS]), freezer, berlin(2026, 11, 29, 14))
+    diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
+
+    assert diagnostics["holidays"][UID]["periods"][0]["start_time"] == 510240
+    assert diagnostics["holidays"][UID]["periods"][0]["start"] == "2026-12-20T08:00:00+01:00"
+    assert diagnostics["holidays"][UID]["temperature"] == 16.0
+    holiday = diagnostics["unit_configurations"][UID]["interfaces"]["thermostatInterface"]["holidayPeriods"]
+    assert holiday["periods"] == [CHRISTMAS]

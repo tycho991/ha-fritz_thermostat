@@ -33,12 +33,28 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "holiday_active": {
+        "name": "Holiday active",
+        "state_attributes": {
+          "periods": {
+            "name": "Holiday periods"
+          },
+          "temperature": {
+            "name": "Holiday temperature"
+          }
+        }
+      }
+    },
     "number": {
       "comfort_temperature": {
         "name": "Comfort temperature"
       },
       "eco_temperature": {
         "name": "Eco temperature"
+      },
+      "holiday_temperature": {
+        "name": "Holiday temperature"
       }
     },
     "sensor": {
@@ -126,6 +142,48 @@
     },
     "switch_schedule_failed": {
       "message": "Could not switch the schedule of {thermostat}: {error}"
+    },
+    "holiday_not_on_hour": {
+      "message": "{time} is not on the full hour. The Fritzbox only stores holidays from and to full hours."
+    },
+    "holiday_end_before_start": {
+      "message": "The holiday ends ({end}) before it starts ({start})."
+    },
+    "holiday_end_in_past": {
+      "message": "The holiday end {end} is not in the future."
+    },
+    "holiday_too_long": {
+      "message": "The holiday from {start} to {end} lasts a year or longer. The Fritzbox stores holidays without a year."
+    },
+    "holiday_too_far": {
+      "message": "The holiday starts more than a year ahead ({start}). The Fritzbox stores holidays without a year."
+    },
+    "holiday_invalid_temperature": {
+      "message": "Invalid holiday temperature {temperature} °C: allowed are 8 to 28 °C in steps of 0.5."
+    },
+    "holiday_too_many": {
+      "message": "{thermostat} would have more than {count} holiday periods."
+    },
+    "holiday_overlap": {
+      "message": "Holiday periods of {thermostat} overlap: {first} and {second}."
+    },
+    "holiday_summer_overlap": {
+      "message": "The holiday {period} of {thermostat} overlaps its summer period."
+    },
+    "holiday_temperature_required": {
+      "message": "{thermostat} has no holiday temperature yet. Please give a temperature."
+    },
+    "holiday_no_period_on": {
+      "message": "No targeted thermostat has a holiday starting on {date}."
+    },
+    "holiday_missing_rights": {
+      "message": "Access denied for {thermostats}. The Fritzbox user needs the right 'FRITZ!Box Einstellungen' (FRITZ!Box settings) to change holidays."
+    },
+    "set_holiday_failed": {
+      "message": "Could not change the holidays: {errors}. The previous holiday periods are in the Home Assistant log."
+    },
+    "holiday_temperature_failed": {
+      "message": "Could not set the holiday temperature of {thermostat}: {error}"
     }
   },
   "services": {
@@ -140,6 +198,52 @@
         "schedule": {
           "name": "Schedule",
           "description": "Comfort windows per weekday (monday to sunday, all required), e.g. [\"06:00-08:00\", \"17:00-22:00\"]. 15-minute steps, at most 4 windows per day, an empty list means eco all day. A window ending before it starts continues into the next day."
+        }
+      }
+    },
+    "set_holiday": {
+      "name": "Set holiday",
+      "description": "Adds a holiday period to FRITZ!DECT thermostats. The Fritzbox runs it even without Home Assistant and keeps the thermostat at the holiday temperature.",
+      "fields": {
+        "start": {
+          "name": "Start",
+          "description": "Start of the holiday, on the full hour."
+        },
+        "end": {
+          "name": "End",
+          "description": "End of the holiday, on the full hour. A date without time means until the end of that day."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Holiday temperature for all periods of the thermostat. Without it the temperature stored on the Fritzbox or the last known one is used."
+        }
+      }
+    },
+    "start_absence": {
+      "name": "Start absence",
+      "description": "Holiday from the current full hour on. If a holiday is already running, its end is moved instead.",
+      "fields": {
+        "until": {
+          "name": "Until",
+          "description": "End of the absence, on the full hour. A date without time means until the end of that day."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Holiday temperature for all periods of the thermostat. Without it the temperature stored on the Fritzbox or the last known one is used."
+        }
+      }
+    },
+    "end_absence": {
+      "name": "End absence",
+      "description": "Removes the running holiday period, e.g. when coming back early. Other periods are kept."
+    },
+    "clear_holidays": {
+      "name": "Clear holidays",
+      "description": "Deletes all holiday periods or the periods starting on one day.",
+      "fields": {
+        "start": {
+          "name": "Start",
+          "description": "Only delete periods starting on this day."
         }
       }
     }

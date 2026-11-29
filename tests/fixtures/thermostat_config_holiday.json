@@ -1,0 +1,177 @@
+{
+  "groupUid": "grp000000-0000001",
+  "deviceUid": "12345 0000001",
+  "interfaces": {
+    "temperatureInterface": {
+      "celsius": 21,
+      "lastInfoTime": 1795953672,
+      "state": "valid"
+    },
+    "thermostatInterface": {
+      "comfortTemperature": {
+        "celsius": 20,
+        "mode": "temperature"
+      },
+      "boost": {
+        "enabled": false,
+        "endTime": null
+      },
+      "windowOpenMode": {
+        "enabled": false,
+        "sensorMode": "internal",
+        "externalSensorUids": [],
+        "endTime": null,
+        "externalAvailableSensors": [],
+        "internalDuration": 10,
+        "internalSensitivity": "medium"
+      },
+      "summerPeriod": {
+        "enabled": true,
+        "startTime": 218880,
+        "endTime": 349920
+      },
+      "isHolidayActive": false,
+      "holidayPeriods": {
+        "periods": [
+          {
+            "endTime": 2880,
+            "startTime": 510240,
+            "deleteAfterEndActive": false
+          }
+        ],
+        "temperature": {
+          "celsius": 16,
+          "mode": "temperature"
+        }
+      },
+      "isAdaptiveActive": false,
+      "adaptiveHeatingModeEnabled": true,
+      "temperatureRangeLock": {
+        "minimum": {
+          "celsius": 16,
+          "mode": "temperature"
+        },
+        "temperatureLockEnabled": false,
+        "maximum": {
+          "celsius": 23,
+          "mode": "temperature"
+        }
+      },
+      "nextChange": {
+        "changeTime": 1795978800,
+        "temperatureChange": {
+          "celsius": 16,
+          "mode": "temperature"
+        }
+      },
+      "setPointTemperature": {
+        "celsius": 20,
+        "mode": "temperature"
+      },
+      "state": "valid",
+      "isSummertimeActive": false,
+      "temperatureOffset": {
+        "externalAvailableSensors": [
+          "12345 0000002",
+          "12345 0000003",
+          "12345 0000004"
+        ],
+        "externalSensorUid": "",
+        "sensorMode": "internal",
+        "internalOffset": 0
+      },
+      "lockedDeviceApiEnabled": false,
+      "lockedDeviceLocalEnabled": false,
+      "thermostatState": "noError",
+      "isRemoteInstallationSupported": false,
+      "reducedTemperature": {
+        "celsius": 16,
+        "mode": "temperature"
+      }
+    }
+  },
+  "icons": [],
+  "UID": "12345 0000001-1",
+  "statistics": {
+    "temperatures": [
+      {
+        "interval": 900,
+        "statisticsState": "valid",
+        "period": "day",
+        "values": [
+          21,
+          20.5,
+          19.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  "timer": {
+    "weekly": [
+      {
+        "time": 9120,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 9840,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 480,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 1080,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 1920,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 2520,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 3360,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 3960,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 4800,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 5400,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 6240,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 6840,
+        "temperaturePreset": "reduced"
+      },
+      {
+        "time": 7680,
+        "temperaturePreset": "comfort"
+      },
+      {
+        "time": 8400,
+        "temperaturePreset": "reduced"
+      }
+    ],
+    "timerMode": "weekly"
+  },
+  "name": "Living room",
+  "isConnected": true,
+  "ain": "12345 0000001",
+  "isGroupUnit": false,
+  "parentUid": "12345 0000001",
+  "unitType": "avmThermostat"
+}

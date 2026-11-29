@@ -11,6 +11,11 @@ from .const import DOMAIN
 from .coordinator import ScheduleCoordinator
 
 
+def thermostat_device_info(unit: dict[str, Any], uid: str) -> DeviceInfo:
+    """Device of a thermostat, shared by all entities of the integration."""
+    return DeviceInfo(identifiers={(DOMAIN, unit.get("ain", uid))}, name=unit.get("name", uid), manufacturer="AVM")
+
+
 class ScheduleEntity(CoordinatorEntity[ScheduleCoordinator]):
     """Entity of a thermostat device based on its unit configuration (timer)."""
 
@@ -22,14 +27,9 @@ class ScheduleEntity(CoordinatorEntity[ScheduleCoordinator]):
         self._attr_translation_key = translation_key
         self._attr_unique_id = f"{uid}_{translation_key}"
 
-        # Same device as the comfort/eco entities (number.py)
         unit = coordinator.presets.data[uid]
         self.thermostat_name: str = unit.get("name", uid)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unit.get("ain", uid))},
-            name=self.thermostat_name,
-            manufacturer="AVM",
-        )
+        self._attr_device_info = thermostat_device_info(unit, uid)
 
     @property
     def unit_config(self) -> dict[str, Any] | None:

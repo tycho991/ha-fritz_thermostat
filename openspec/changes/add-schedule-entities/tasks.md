@@ -30,8 +30,8 @@ Baut auf `add-weekly-schedule-actions` auf (Branch `feature/weekly-schedule`). A
 
 ## 6. Integrationsprüfung
 
-- [ ] 6.1 Gesamte Testsuite, Linting, hassfest und `openspec validate add-schedule-entities --strict`; prüfen: alles grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün (HACS-Job erst bei öffentlichem Repo)
-- [ ] 6.2 Echttest in `ha-dev` mit der Box, nach Task 2.3 b aus `add-weekly-schedule-actions`: Schalter aus und wieder ein, Plan in der Fritzbox-Oberfläche vergleichen, Sensor-Phase gegen die Uhrzeit prüfen; die Payload für das Ausschalten bei Bedarf an das Ergebnis von 2.3 b anpassen; prüfen: Originalplan ist nach dem Wiedereinschalten unverändert, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
+- [x] 6.1 Gesamte Testsuite, Linting, hassfest und `openspec validate add-schedule-entities --strict`; prüfen: alles grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün (HACS-Job erst bei öffentlichem Repo)
+- [x] 6.2 Echttest in `ha-dev` mit der Box, nach Task 2.3 b aus `add-weekly-schedule-actions`: Schalter aus und wieder ein, Plan in der Fritzbox-Oberfläche vergleichen, Sensor-Phase gegen die Uhrzeit prüfen; die Payload für das Ausschalten bei Bedarf an das Ergebnis von 2.3 b anpassen; prüfen: Originalplan ist nach dem Wiedereinschalten unverändert, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
 
 ## Workflow follow-up
 

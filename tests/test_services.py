@@ -49,6 +49,10 @@ PLAN_ENTRIES = [
 ]
 
 
+def by_time(entries: list[dict]) -> list[dict]:
+    return sorted(entries, key=lambda entry: entry["time"])
+
+
 class FakeBox:
     """Keeps one unit configuration per UID, like the FRITZ!Box."""
 
@@ -139,7 +143,7 @@ async def test_get_schedule_response(hass: HomeAssistant, box: FakeBox) -> None:
     assert thermostat["name"] == "Living room"
     assert thermostat["enabled"] is True
     assert list(thermostat["schedule"]) == list(WEEKDAYS)
-    assert thermostat["schedule"]["friday"] == ["06:00-08:00", "15:00-23:00"]
+    assert thermostat["schedule"]["friday"] == ["08:00-18:00"]
 
 
 async def test_get_schedule_disabled_timer(hass: HomeAssistant, box: FakeBox) -> None:
@@ -148,7 +152,7 @@ async def test_get_schedule_disabled_timer(hass: HomeAssistant, box: FakeBox) ->
     result = await call(hass, "get_schedule", {"device_id": living_room})
 
     assert result["thermostats"][living_room]["enabled"] is False
-    assert result["thermostats"][living_room]["schedule"]["saturday"] == ["08:00-23:00"]
+    assert result["thermostats"][living_room]["schedule"]["saturday"] == ["08:00-20:00"]
 
 
 async def test_get_schedule_error(hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock) -> None:
@@ -210,7 +214,8 @@ async def test_copy_schedule_to_other_thermostat(hass: HomeAssistant, box: FakeB
         hass, "set_schedule", {"device_id": bathroom, "schedule": source["thermostats"][living_room]["schedule"]}
     )
 
-    assert box.configs[UID2]["timer"]["weekly"] == box.configs[UID]["timer"]["weekly"]
+    # The Fritzbox returns the list unsorted, days_to_fritz writes it sorted
+    assert by_time(box.configs[UID2]["timer"]["weekly"]) == by_time(box.configs[UID]["timer"]["weekly"])
 
 
 async def test_restore_previous_schedule(hass: HomeAssistant, box: FakeBox) -> None:
@@ -222,7 +227,7 @@ async def test_restore_previous_schedule(hass: HomeAssistant, box: FakeBox) -> N
         hass, "set_schedule", {"device_id": living_room, "schedule": result["previous"][living_room]["schedule"]}
     )
 
-    assert box.configs[UID]["timer"] == original
+    assert box.configs[UID]["timer"] == {**original, "weekly": by_time(original["weekly"])}
 
 
 @pytest.mark.parametrize(

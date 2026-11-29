@@ -8,10 +8,10 @@
 
 ## 2. Erkundung am echten FRITZ!DECT 301 (braucht Zugriff auf die eigene Fritzbox)
 
-- [ ] 2.1 `tools/fritz_probe.py` um `--put UID --json DATEI` erweitern; prüfen: `--help` zeigt die Option, ein `PUT` mit unveränderter Komfort-Temperatur läuft gegen die Box ohne Fehler durch
-- [ ] 2.2 FRITZ!OS-Version notieren (mindestens 8.20), `--get` für einen 301 ausführen, Ausgabe lokal sichern und daraus anonymisiert `tests/fixtures/thermostat_config.json` erstellen (mit `timer` und `holidayPeriods`); prüfen: Datei ist gültiges JSON und enthält keine echte UID, AIN oder Raumnamen
-- [ ] 2.3 Per `--put` prüfen: (a) `PUT` nur mit `timer` lässt Komfort/Eco und Urlaub unverändert, (b) `timerMode: disabled` behält oder verwirft die `weekly`-Liste, (c) leere `weekly`-Liste wird akzeptiert oder abgelehnt, (d) Form der Fehlerantwort bei ungültigem Eintrag, (e) ob der 301 in einer Gruppe steckt, (f) Statuscode und Fehlercode bei ungültiger SID (erwartet: HTTP 400, Code 3001), (g) ob ein `GET` direkt nach dem `PUT` den neuen Plan zeigt; danach den Originalplan zurückschreiben; prüfen: Ergebnisse stehen in `docs/fritzbox-timer-notes.md`, Fritzbox-Oberfläche zeigt wieder den Originalplan
-- [ ] 2.4 Abweichungen aus 2.3 gegen Spec und Design abgleichen und beide bei Bedarf anpassen; prüfen: `openspec validate add-weekly-schedule-actions --strict` ist grün
+- [x] 2.1 `tools/fritz_probe.py` um `--put UID --json DATEI` erweitern; prüfen: `--help` zeigt die Option, ein `PUT` mit unveränderter Komfort-Temperatur läuft gegen die Box ohne Fehler durch
+- [x] 2.2 FRITZ!OS-Version notieren (mindestens 8.20), `--get` für einen 301 ausführen, Ausgabe lokal sichern und daraus anonymisiert `tests/fixtures/thermostat_config.json` erstellen (mit `timer` und `holidayPeriods`); prüfen: Datei ist gültiges JSON und enthält keine echte UID, AIN oder Raumnamen
+- [x] 2.3 Per `--put` prüfen: (a) `PUT` nur mit `timer` lässt Komfort/Eco und Urlaub unverändert, (b) `timerMode: disabled` behält oder verwirft die `weekly`-Liste, (c) leere `weekly`-Liste wird akzeptiert oder abgelehnt, (d) Form der Fehlerantwort bei ungültigem Eintrag, (e) ob der 301 in einer Gruppe steckt, (f) Statuscode und Fehlercode bei ungültiger SID (erwartet: HTTP 400, Code 3001), (g) ob ein `GET` direkt nach dem `PUT` den neuen Plan zeigt; danach den Originalplan zurückschreiben; prüfen: Ergebnisse stehen in `docs/fritzbox-timer-notes.md`, Fritzbox-Oberfläche zeigt wieder den Originalplan
+- [x] 2.4 Abweichungen aus 2.3 gegen Spec und Design abgleichen und beide bei Bedarf anpassen; prüfen: `openspec validate add-weekly-schedule-actions --strict` ist grün
 
 ## 3. API-Client
 
@@ -43,7 +43,7 @@
 ## 7. Integrationsprüfung
 
 - [ ] 7.1 Gesamte Testsuite und Linting; prüfen: `pytest`, `ruff check`, `ruff format --check` grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün
-- [ ] 7.2 Echttest in der lokalen HA-Instanz (`ha-dev/docker-compose.yml`): `get_schedule` für einen 301, Plan per `set_schedule` ändern, in Fritzbox-Oberfläche und am Display prüfen, Komfort/Eco unverändert, dann mit `previous` zurückspielen; prüfen: Fritzbox zeigt wieder den Originalplan, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
+- [x] 7.2 Echttest in der lokalen HA-Instanz (`ha-dev/docker-compose.yml`): `get_schedule` für einen 301, Plan per `set_schedule` ändern, in Fritzbox-Oberfläche und am Display prüfen, Komfort/Eco unverändert, dann mit `previous` zurückspielen; prüfen: Fritzbox zeigt wieder den Originalplan, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
 
 ## Workflow follow-up
 

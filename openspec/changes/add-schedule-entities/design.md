@@ -9,7 +9,7 @@ Mit `add-weekly-schedule-actions` gibt es:
 
 Ein leerer Listener hält den Coordinator am Pollen, solange keine Entität ihn nutzt. Die Komfort-/Eco-Entitäten in `number.py` hängen am Presets-Coordinator und bauen ihr Gerät aus `(DOMAIN, ain)`.
 
-Nicht dokumentiert ist, ob die Box die `weekly`-Liste bei `disabled` behält und ob sie `disabled` mit oder ohne Liste annimmt (`docs/fritzbox-timer-notes.md`). Die Erkundung (Task 2.3 b im vorigen Change) klärt das.
+Die Erkundung an der eigenen Box (Task 2.3 im vorigen Change, `docs/fritzbox-timer-notes.md`) zeigt: Die Box behält die `weekly`-Liste bei `disabled` und nimmt `disabled` mit und ohne Liste an. Ein `GET` direkt nach dem `PUT` zeigt den neuen Stand. Der gemerkte Plan bleibt trotzdem als Absicherung, etwa für andere FRITZ!OS-Versionen oder eine in der Fritzbox-Oberfläche gelöschte Liste.
 
 ## Goals / Non-Goals
 
@@ -105,8 +105,9 @@ Sobald Sensor oder Schalter aktiv sind, pollt der Coordinator auch ohne den leer
 
 - **Box und Home Assistant in verschiedenen Zeitzonen** → falsche Phase. Gegenmaßnahme: Das README nennt die Annahme. Die Fritzbox steht praktisch immer in derselben Zeitzone.
 - **Phase laut Plan ≠ tatsächlicher Zustand** (Urlaub, manuelle Änderung, Fenster offen, Boost) → Das README erklärt das. Der Urlaubs-Change kann den Sensor später um eine Phase *Urlaub* ergänzen.
-- **Die Box lehnt `disabled` mit Liste ab oder verlangt eine Liste** → Die Payload entsteht an einer Stelle (Entscheidung 4). Task 2.3 b entscheidet, die Tests werden mit angepasst.
-- **`GET` direkt nach `PUT` zeigt noch den alten Stand** (offene Frage g im vorigen Change) → Schalter und Sensor springen bis zur nächsten Abfrage kurz zurück. Gegenmaßnahme erst, wenn die Erkundung das bestätigt, etwa ein zweites verzögertes Neuladen.
+- ~~**Die Box lehnt `disabled` mit Liste ab oder verlangt eine Liste**~~ → An der eigenen Box widerlegt (FRITZ!OS 8.51): beides wird angenommen, die Liste bleibt erhalten. Die Payload aus Entscheidung 4 bleibt.
+- ~~**`GET` direkt nach `PUT` zeigt noch den alten Stand**~~ → An der eigenen Box widerlegt: Der neue Stand ist sofort sichtbar.
+- **Regler in Fritzbox-Gruppen** → Gruppe und Mitglied haben getrennte Timer, der Regler folgt seinem eigenen. Sensor und Schalter arbeiten daher korrekt auf dem Regler. Ob eine Änderung der Gruppe in der Fritzbox-Oberfläche die Mitglieder überschreibt, ist offen; das behandelt ein eigener Change.
 - **Nicht existierende Uhrzeiten bei der Umstellung auf Sommerzeit** (02:00–03:00) → `zoneinfo` normalisiert auf die gültige Zeit. Der Wechsel erscheint dann um 03:00, wie ihn auch die Box ausführt.
 - **Gemerkter Plan veraltet**, wenn Home Assistant längere Zeit aus war und der Plan inzwischen in der Fritzbox-Oberfläche geändert wurde → Das Einschalten nutzt zuerst die Liste der Box. Der gemerkte Plan greift nur, wenn die Box keine Liste hat.
 

@@ -249,9 +249,12 @@ def test_phase_tolerates_unsorted_and_repeated_presets() -> None:
 
 
 def test_phase_matches_fixture_plan() -> None:
+    # Real list from a FRITZ!Box: unsorted, starting with Sunday 08:00 (9120)
     entries = load_unit_config()["timer"]["weekly"]
-    # Tuesday 17:00 (2460) to 22:00 (2760) is comfort
-    assert phase_at(entries, 2500) == Phase("comfort", 2760, "reduced")
+    # Tuesday 08:00 (1920) to 18:00 (2520) is comfort
+    assert phase_at(entries, 2500) == Phase("comfort", 2520, "reduced")
+    # Sunday 21:00: eco until Monday 08:00 of the next week
+    assert phase_at(entries, 9900) == Phase("reduced", 480 + MINUTES_PER_WEEK, "comfort")
 
 
 def test_module_has_no_home_assistant_dependency() -> None:

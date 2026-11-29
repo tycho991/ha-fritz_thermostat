@@ -1,9 +1,9 @@
 # Test fixtures
 
 `thermostat_config.json` is the response of
-`GET /api/v0/smarthome/configuration/units/{UID}` for one FRITZ!DECT 301.
+`GET /api/v0/smarthome/configuration/units/{UID}` for one FRITZ!DECT 301 (FRITZ!OS 8.51,
+thermostat firmware 05.34), dumped with `tools/fritz_probe.py --get <UID>`.
 
-**Currently synthetic**, built from the OpenAPI specification (weekly plan from the
-project plan). Task 2.2 of the OpenSpec change `add-weekly-schedule-actions` replaces it
-with an anonymized dump from a real FRITZ!Box (`tools/fritz_probe.py --get <UID>`); UID,
-AIN and name must stay the placeholder values used here.
+Anonymized: UID, AIN, device, parent and group UIDs, the name and the external sensor UIDs are
+placeholders; the temperature statistics are cut to four values per series. Timer, temperatures,
+holiday and summer period are real. Note that the FRITZ!Box returns the weekly list unsorted.

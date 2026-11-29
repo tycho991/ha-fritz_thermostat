@@ -80,10 +80,10 @@ In `.mise.toml` kommt Python dazu, gleiche Minor-Version wie die CI (3.14), exak
 
 ## Risks / Trade-offs
 
-- **Teil-`PUT` setzt andere Felder zurück** → In der Erkundung vor der ersten Integrationsversion prüfen. Test vergleicht Komfort/Eco vor und nach dem Schreiben.
+- **Teil-`PUT` setzt andere Felder zurück** → An der eigenen Box widerlegt: Ein `PUT` nur mit `timer` lässt Komfort/Eco, Urlaub und Sommerzeitraum unverändert (`docs/fritzbox-timer-notes.md`).
 - **Spec der Box weicht ab** (z. B. andere Zählweise der Wechsel pro Tag) → Fixture aus der echten Box, `docs/fritzbox-timer-notes.md`. Abweichungen führen zu einer Anpassung von `schedule.py` *und* der Spec.
 - **Teilerfolg bei mehreren Zielen:** Wirft die Aktion einen Fehler, gehen die Antwortdaten mit `previous` verloren → Der alte Plan steht immer im Log; die Fehlermeldung verweist darauf.
-- **Plan nur aus Absenkung wird abgelehnt**, obwohl der Nutzer das wollen könnte → Bis zum Schalter *Zeitplan aktiv* bleibt die Fritzbox-Oberfläche. Akzeptiert die Box eine leere Liste, kann ein späterer Change die Regel lockern.
+- **Plan nur aus Absenkung wird abgelehnt**, obwohl der Nutzer das wollen könnte → Die Regel bleibt: Die Box antwortet auf eine leere Liste zwar mit HTTP 200, setzt dann aber `disabled` und löscht den Plan. Für „kein Plan“ gibt es den Schalter *Zeitplan aktiv* (`add-schedule-entities`).
 - **Last auf der Box:** N zusätzliche `GET` alle 10 Minuten → bei typischen 3–8 Reglern unkritisch. Das Intervall ist eine Konstante in `const.py`.
 - **Merge-Drift zu Upstream:** `runtime_data`-Umbau berührt Upstream-Dateien → klein halten. Beim späteren PR an Upstream ist genau diese Stelle zu erklären.
 
@@ -93,5 +93,5 @@ Die Installation über eine bestehende Upstream-0.1.3 ist ohne Migration möglic
 
 ## Open Questions
 
-- **Fritzbox-Gruppen:** Laut API-Spec hat eine Gruppe eine eigene Unit mit eigenem `timer`. Ein Schreibzugriff auf die Schnittstelle eines Mitglieds wirkt auf alle Mitglieder. Ob das auch für den Timer gilt, ist nicht dokumentiert. Ob Heizkörperregler des Nutzers in Gruppen stecken, zeigt die Erkundung. Ohne Gruppen ändert sich an diesem Change nichts. Mit Gruppen folgt ein eigener Change. Bis dahin erscheint der Fehler der Box als Meldung.
-- **Format der Fehlerantwort der Box:** laut Spec JSON mit `errors[]`, HTTP-Statuscodes sind nicht dokumentiert. Umgesetzt ist die Aufbereitung aus Entscheidung 3. Die Erkundung bestätigt das Format an der eigenen Box.
+- **Fritzbox-Gruppen:** Die Erkundung zeigt: Beim Nutzer steckt jeder Regler in einer Gruppe (`thermostatGroup`, auch mit nur einem Mitglied). Gruppe und Mitglied haben je einen eigenen `timer`. Schreiben auf das Mitglied klappt ohne Fehler, ändert den Timer der Gruppe nicht, und der Regler folgt seinem eigenen Timer. Dieser Change bleibt damit gültig. Offen ist, ob eine Änderung der Gruppe (etwa in der Fritzbox-Oberfläche, die den Plan der Gruppe zeigt) die Timer der Mitglieder überschreibt, und ob die Integration deshalb auf die Gruppe schreiben sollte. Das klärt ein eigener Change.
+- ~~**Format der Fehlerantwort der Box**~~ An der eigenen Box bestätigt: `{"errors":[{message, field, code}]}` mit HTTP 400; `field` ist bei Timer-Fehlern z. B. `time` oder `weekly[0].temperaturePreset`. Eine ungültige SID ergibt HTTP 400 mit Code 3001 und beendet zusätzlich die gültige Sitzung desselben Benutzers. Die Aufbereitung aus Entscheidung 3 und der erneute Login bei 3001 passen dazu.

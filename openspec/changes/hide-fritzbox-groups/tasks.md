@@ -20,7 +20,7 @@ Baut auf `add-schedule-entities` auf (Branch `feature/weekly-schedule`). Alle Gr
 
 ## 4. Integrationsprüfung
 
-- [ ] 4.1 Gesamte Testsuite, Linting, hassfest und `openspec validate hide-fritzbox-groups --strict`; prüfen: alles grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün (HACS-Job erst bei öffentlichem Repo)
+- [x] 4.1 Gesamte Testsuite, Linting, hassfest und `openspec validate hide-fritzbox-groups --strict`; prüfen: alles grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün (HACS-Job erst bei öffentlichem Repo)
 - [x] 4.2 Echttest in `ha-dev` (Gruppen waren auf der Box schon gelöscht; das automatische Entfernen gemeldeter Gruppen deckt nur der Unit-Test aus 2.1 ab): nach dem Update verschwinden die Gruppen-Geräte, die die Box noch meldet; auf der Box gelöschte Gruppen lassen sich über *Gerät löschen* entfernen; `fritzbox_group` stimmt mit der Fritzbox überein; prüfen: Geräteliste in `ha-dev` zeigt nur Regler, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
 
 ## Workflow follow-up

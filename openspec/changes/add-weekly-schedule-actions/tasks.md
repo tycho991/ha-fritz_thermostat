@@ -42,7 +42,7 @@
 
 ## 7. Integrationsprüfung
 
-- [ ] 7.1 Gesamte Testsuite und Linting; prüfen: `pytest`, `ruff check`, `ruff format --check` grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün
+- [x] 7.1 Gesamte Testsuite und Linting; prüfen: `pytest`, `ruff check`, `ruff format --check` grün, CI-Workflows `Tests` und `Validate` auf dem Branch grün
 - [x] 7.2 Echttest in der lokalen HA-Instanz (`ha-dev/docker-compose.yml`): `get_schedule` für einen 301, Plan per `set_schedule` ändern, in Fritzbox-Oberfläche und am Display prüfen, Komfort/Eco unverändert, dann mit `previous` zurückspielen; prüfen: Fritzbox zeigt wieder den Originalplan, Ergebnis in `docs/fritzbox-timer-notes.md` ergänzt
 
 ## Workflow follow-up

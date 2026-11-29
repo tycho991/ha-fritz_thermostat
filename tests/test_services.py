@@ -63,7 +63,7 @@ class FakeBox:
             config.update(UID=uid, name=name)
             self.configs[uid] = config
         self.configs[UID2]["timer"] = {"timerMode": "disabled", "weekly": []}
-        mock_api.get_thermostats.return_value = {UID: THERMOSTAT, UID2: THERMOSTAT2}
+        mock_api.get_units.side_effect = lambda: [THERMOSTAT, THERMOSTAT2]
         mock_api.get_unit_config.side_effect = self.get_unit_config
         mock_api.set_weekly_timer.side_effect = self.set_weekly_timer
 

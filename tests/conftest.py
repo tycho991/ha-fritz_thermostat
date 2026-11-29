@@ -37,6 +37,18 @@ THERMOSTAT = {
 }
 
 
+GROUP_UID = "grp000000-0000001"
+# A Fritzbox group with the thermostat as member; it must not become a device
+GROUP = {
+    "UID": GROUP_UID,
+    "ain": GROUP_UID,
+    "name": "Ground floor",
+    "isGroupUnit": True,
+    "unitType": "thermostatGroup",
+    "interfaces": {"thermostatInterface": THERMOSTAT["interfaces"]["thermostatInterface"]},
+}
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Allow loading custom_components in every test."""
@@ -51,6 +63,7 @@ def mock_api() -> Generator[AsyncMock]:
     ):
         api = api_cls.return_value
         api.get_thermostats.return_value = {UID: THERMOSTAT}
+        api.get_units.side_effect = lambda: [THERMOSTAT, GROUP]
         api.get_unit_config.side_effect = lambda uid: load_unit_config()
         yield api
 

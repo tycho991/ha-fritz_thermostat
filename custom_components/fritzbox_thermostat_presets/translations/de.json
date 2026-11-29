@@ -62,6 +62,9 @@
               "comfort": "Komfort",
               "eco": "Absenkung"
             }
+          },
+          "fritzbox_group": {
+            "name": "Fritzbox-Gruppe"
           }
         }
       }

@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Thermostat groups of the Fritzbox no longer become devices. Their comfort/eco
+  entities (from 0.1.x) are removed; use the member thermostats or an area instead.
+
 ### Added
 
 - Action `get_schedule`: read the weekly schedule of thermostats as comfort windows per weekday.
@@ -18,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`disabled`). The last valid schedule is remembered across restarts and written back when
   switching on, in case the Fritzbox dropped it.
 - The remembered schedules are included in the diagnostics.
+- Attribute `fritzbox_group` of the schedule sensor: the Fritzbox group of the thermostat.
+- Devices the Fritzbox no longer reports can be deleted in Home Assistant.
 
 ### Fixed
 

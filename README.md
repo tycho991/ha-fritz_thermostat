@@ -228,6 +228,7 @@ Comfort and eco temperatures are not changed by these actions.
 | `schedule` | Comfort windows per weekday, same format as `get_schedule`; also shown while the schedule is off, as long as the Fritzbox keeps it |
 | `next_change` | Time of the next change, with time zone; empty when the schedule is off or always comfort |
 | `next_phase` | Phase after `next_change`: `comfort` or `eco` |
+| `fritzbox_group` | Name of the Fritzbox group the thermostat belongs to, empty without a group (see [Fritzbox groups](#fritzbox-groups)) |
 
 The sensor changes its state at the switch times on its own; it does not wait for the next poll
 of the Fritzbox. The schedule is read every 10 minutes and right after `set_schedule`.
@@ -250,6 +251,39 @@ Limits:
   boost are not taken into account.
 - The phase is calculated in the time zone of Home Assistant. It must be the same as the time
   zone of the Fritzbox.
+
+### Fritzbox groups
+
+Thermostat groups of the Fritzbox do **not** become devices in Home Assistant; devices that
+older versions created for groups are removed when the integration starts. Every thermostat
+in a group stays a device of its own with all its entities, and actions and the switch only
+read and write the timer of that thermostat.
+
+The Fritzbox keeps a separate timer for a group and for each member, and the thermostat runs
+its own. The Fritzbox user interface, however, shows and edits the plan of the **group**: after
+`set_schedule` on a member it still shows the old plan, and saving the group there probably
+writes the group's plan back to the members. The sensor attribute `fritzbox_group` tells you
+that a thermostat is in a group. If you manage schedules in Home Assistant, it is easiest to
+delete the groups in the Fritzbox and use areas instead: an action with an area as target
+writes all thermostats in it:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: living_room
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "17:00-23:00"]
+    saturday: ["08:00-23:00"]
+    sunday: ["08:00-22:00"]
+```
+
+A device the Fritzbox no longer reports (a deleted thermostat or group) stays unavailable and
+can be removed with **Delete** on its device page.
 
 ## Troubleshooting
 

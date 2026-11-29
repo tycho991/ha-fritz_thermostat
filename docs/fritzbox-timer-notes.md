@@ -113,6 +113,14 @@ summer period were unchanged throughout.
 | Switch on | Box reports `weekly` with the unchanged original list; sensor back to the current phase |
 | Fritzbox UI | Shows the plan of the group, see [Groups](#groups) |
 
+### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
+
+The groups had already been deleted on the box (see [Groups](#groups)), so the old group devices
+were no longer reported: they stayed unavailable after the update and could be removed with
+*Delete device*; deleting a reported thermostat was refused by the integration. The four
+thermostats kept their entities, `fritzbox_group` was empty for all of them. The automatic
+removal of devices of groups the box still reports is covered by the unit tests only.
+
 ## Sources
 
 - [FRITZ! Smart Home REST API, FRITZ!OS 8.20](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import FritzSmartHomeApi
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .coordinator import (
     RuntimeData,
     ScheduleCoordinator,
@@ -37,6 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
     )
     presets = ThermostatPresetsCoordinator(hass, entry, api)
     await presets.async_config_entry_first_refresh()
+    _async_remove_group_devices(hass, entry, presets)
 
     # Timer data is optional for comfort/eco: a failure here must not block the setup
     schedule = ScheduleCoordinator(hass, entry, presets)
@@ -57,3 +58,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: ThermostatPresetsConfig
 async def async_remove_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigEntry) -> None:
     """Delete the remembered schedules of the entry."""
     await schedule_store(hass, entry.entry_id).async_remove()
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ThermostatPresetsConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a device only if the Fritzbox no longer reports it as a thermostat."""
+    ains = {unit.get("ain", uid) for uid, unit in (entry.runtime_data.presets.data or {}).items()}
+    return not any(domain == DOMAIN and identifier in ains for domain, identifier in device.identifiers)
+
+
+@callback
+def _async_remove_group_devices(
+    hass: HomeAssistant, entry: ThermostatPresetsConfigEntry, presets: ThermostatPresetsCoordinator
+) -> None:
+    """Remove devices that older versions created for Fritzbox groups the box still reports."""
+    dev_reg = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        if any(domain == DOMAIN and identifier in presets.groups for domain, identifier in device.identifiers):
+            LOGGER.info("Removing device %s: Fritzbox groups are no devices any more", device.name)
+            # Home Assistant deletes the device and its entities once no config entry uses it
+            dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)

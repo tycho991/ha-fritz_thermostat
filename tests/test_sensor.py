@@ -19,7 +19,7 @@ from custom_components.fritzbox_thermostat_presets.api import FritzConnectionErr
 from custom_components.fritzbox_thermostat_presets.schedule import WEEKDAYS
 from custom_components.fritzbox_thermostat_presets.sensor import ScheduleSensor
 
-from .conftest import load_unit_config
+from .conftest import GROUP, GROUP_UID, THERMOSTAT, load_unit_config
 
 SENSOR = "sensor.living_room_schedule"
 SWITCH = "switch.living_room_schedule_active"
@@ -275,3 +275,30 @@ async def test_switch_time_in_repeated_hour(
     assert state.state == "eco"
     # Ambiguous local times never compare equal across time zones (PEP 495), so compare the text
     assert state.attributes["next_change"].isoformat() == "2026-10-25T02:45:00+01:00"
+
+
+# --- Fritzbox group ----------------------------------------------------------------------------
+
+
+async def test_fritzbox_group_attribute(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    mock_api.get_units.side_effect = lambda: [{**THERMOSTAT, "groupUid": GROUP_UID}, GROUP]
+    await setup_at(hass, mock_api, config_entry, freezer, berlin(2026, 11, 23, 7, 0))
+
+    assert hass.states.get(SENSOR).attributes["fritzbox_group"] == "Ground floor"
+
+
+@pytest.mark.parametrize("group_uid", [None, ""])
+async def test_fritzbox_group_attribute_without_group(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    group_uid: str | None,
+) -> None:
+    thermostat = dict(THERMOSTAT) if group_uid is None else {**THERMOSTAT, "groupUid": group_uid}
+    mock_api.get_units.side_effect = lambda: [thermostat, GROUP]
+    await setup_at(hass, mock_api, config_entry, freezer, berlin(2026, 11, 23, 7, 0))
+
+    assert hass.states.get(SENSOR).attributes["fritzbox_group"] is None

@@ -12,7 +12,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import FritzAuthError, FritzConnectionError, FritzError, FritzSmartHomeApi
+from .api import (
+    FritzAuthError,
+    FritzConnectionError,
+    FritzError,
+    FritzSmartHomeApi,
+    groups_from_units,
+    thermostats_from_units,
+)
 from .const import DOMAIN, LOGGER, SCHEDULE_UPDATE_INTERVAL, UPDATE_INTERVAL
 from .schedule import valid_weekly
 
@@ -32,10 +39,12 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
     def __init__(self, hass: HomeAssistant, entry: ThermostatPresetsConfigEntry, api: FritzSmartHomeApi) -> None:
         super().__init__(hass, LOGGER, config_entry=entry, name=DOMAIN, update_interval=UPDATE_INTERVAL)
         self.api = api
+        # Names of the Fritzbox groups keyed by UID; groups get no devices of their own
+        self.groups: dict[str, str] = {}
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:
-            return await self.api.get_thermostats()
+            units = await self.api.get_units()
         except FritzAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except FritzConnectionError as err:
@@ -45,6 +54,8 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
             raise UpdateFailed(str(err)) from err
         except FritzError as err:
             raise UpdateFailed(str(err)) from err
+        self.groups = groups_from_units(units)
+        return thermostats_from_units(units)
 
 
 class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):

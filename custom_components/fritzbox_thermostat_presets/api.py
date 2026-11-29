@@ -80,6 +80,25 @@ def _is_access_denied(status: int, body: str) -> bool:
     )
 
 
+def is_group_unit(unit: dict[str, Any]) -> bool:
+    """A Fritzbox group: ``isGroupUnit``, or the unit type in case a version leaves the flag out."""
+    return bool(unit.get("isGroupUnit")) or unit.get("unitType") == "thermostatGroup"
+
+
+def thermostats_from_units(units: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Thermostat units keyed by UID; groups also have a thermostatInterface and are left out."""
+    return {
+        unit["UID"]: unit
+        for unit in units
+        if "thermostatInterface" in (unit.get("interfaces") or {}) and not is_group_unit(unit)
+    }
+
+
+def groups_from_units(units: list[dict[str, Any]]) -> dict[str, str]:
+    """Names of the group units keyed by UID."""
+    return {unit["UID"]: unit.get("name") or unit["UID"] for unit in units if is_group_unit(unit)}
+
+
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:
     # Format: 2$<iter1>$<salt1>$<iter2>$<salt2>
     _, iter1, salt1, iter2, salt2 = challenge.split("$")
@@ -145,10 +164,13 @@ class FritzSmartHomeApi:
             raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
         return json.loads(text) if text else None
 
+    async def get_units(self) -> list[dict[str, Any]]:
+        """Return all units of overview/units (thermostats, groups, other devices)."""
+        return await self._request("GET", "overview/units") or []
+
     async def get_thermostats(self) -> dict[str, dict[str, Any]]:
-        """Return all thermostat units keyed by UID."""
-        units = await self._request("GET", "overview/units")
-        return {unit["UID"]: unit for unit in units or [] if "thermostatInterface" in unit.get("interfaces", {})}
+        """Return all thermostat units keyed by UID, without groups."""
+        return thermostats_from_units(await self.get_units())
 
     async def set_temperature(self, uid: str, key: str, celsius: float) -> None:
         """Set comfortTemperature or reducedTemperature of a thermostat unit."""

@@ -12,6 +12,8 @@ from custom_components.fritzbox_thermostat_presets.api import (
     FritzSmartHomeApi,
     _solve_pbkdf2_challenge,
     describe_error,
+    groups_from_units,
+    thermostats_from_units,
 )
 
 from .conftest import THERMOSTAT, UID, load_unit_config
@@ -43,6 +45,38 @@ async def test_get_thermostats_filters_units(hass: HomeAssistant, aioclient_mock
     api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
     assert await api.get_thermostats() == {UID: THERMOSTAT}
     assert aioclient_mock.mock_calls[-1][3]["Authorization"] == "AVM-SID abcdef0123456789"
+
+
+GROUP = {
+    "UID": "grp000000-0000001",
+    "name": "Living room group",
+    "isGroupUnit": True,
+    "unitType": "thermostatGroup",
+    "interfaces": {"thermostatInterface": {}},
+}
+# A version without isGroupUnit: the unit type alone marks the group
+GROUP_WITHOUT_FLAG = {
+    "UID": "grp000000-0000002",
+    "name": "Kitchen",
+    "unitType": "thermostatGroup",
+    "interfaces": {"thermostatInterface": {}},
+}
+SOCKET = {"UID": "11111 2222222", "unitType": "avmPlugSocket", "interfaces": {"onOffInterface": {}}}
+
+
+def test_groups_are_no_thermostats() -> None:
+    units = [THERMOSTAT, GROUP, GROUP_WITHOUT_FLAG, SOCKET]
+    assert thermostats_from_units(units) == {UID: THERMOSTAT}
+    assert groups_from_units(units) == {"grp000000-0000001": "Living room group", "grp000000-0000002": "Kitchen"}
+
+
+async def test_get_thermostats_leaves_out_groups(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.get("http://fritz.box/api/v0/smarthome/overview/units", json=[THERMOSTAT, GROUP, SOCKET])
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    assert await api.get_units() == [THERMOSTAT, GROUP, SOCKET]
+    assert await api.get_thermostats() == {UID: THERMOSTAT}
 
 
 async def test_login_invalid(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

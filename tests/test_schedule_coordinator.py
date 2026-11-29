@@ -15,7 +15,7 @@ from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, Fr
 from custom_components.fritzbox_thermostat_presets.const import DOMAIN, SCHEDULE_UPDATE_INTERVAL
 from custom_components.fritzbox_thermostat_presets.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import UID, load_unit_config
+from .conftest import GROUP_UID, UID, load_unit_config
 
 COMFORT = "number.living_room_comfort_temperature"
 WEEKLY = load_unit_config()["timer"]["weekly"]
@@ -86,7 +86,7 @@ async def test_drops_removed_thermostats(
     await setup_integration(hass, config_entry)
     runtime = config_entry.runtime_data
 
-    mock_api.get_thermostats.return_value = {}
+    mock_api.get_units.side_effect = list
     await runtime.presets.async_refresh()
     await runtime.schedule.async_refresh()
 
@@ -101,6 +101,7 @@ async def test_diagnostics_contain_timer(
 
     assert diagnostics["unit_configurations"][UID]["timer"] == load_unit_config()["timer"]
     assert diagnostics["remembered_schedules"][UID]["weekly"] == load_unit_config()["timer"]["weekly"]
+    assert diagnostics["groups"] == {GROUP_UID: "Ground floor"}
     assert diagnostics["entry"][CONF_USERNAME] == "**REDACTED**"
     assert diagnostics["entry"][CONF_PASSWORD] == "**REDACTED**"
 

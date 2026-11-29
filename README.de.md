@@ -226,6 +226,7 @@ In Automationen und Vorlagen gelten die Werte der ersten Spalte.
 | `schedule` | Komfort-Fenster je Wochentag im Format von `get_schedule`; auch bei ausgeschaltetem Plan, solange die Fritzbox ihn behält |
 | `next_change` | Zeitpunkt des nächsten Wechsels mit Zeitzone; leer bei ausgeschaltetem Plan oder dauerhaftem Komfort |
 | `next_phase` | Phase nach `next_change`: `comfort` oder `eco` |
+| `fritzbox_group` | Name der Fritzbox-Gruppe, zu der das Thermostat gehört; leer ohne Gruppe (siehe [Fritzbox-Gruppen](#fritzbox-gruppen)) |
 
 Der Sensor wechselt zu den Schaltzeiten selbstständig und wartet nicht auf die nächste Abfrage
 der Fritzbox. Den Plan selbst liest die Integration alle 10 Minuten und direkt nach
@@ -249,6 +250,39 @@ Einschränkungen:
   berücksichtigt er nicht.
 - Die Phase wird in der Zeitzone von Home Assistant berechnet. Sie muss mit der Zeitzone der
   Fritzbox übereinstimmen.
+
+### Fritzbox-Gruppen
+
+Thermostatgruppen der Fritzbox werden in Home Assistant **keine** Geräte. Geräte, die ältere
+Versionen für Gruppen angelegt haben, entfernt die Integration beim Start. Jedes Thermostat in
+einer Gruppe bleibt ein eigenes Gerät mit allen Entitäten, und Aktionen und Schalter lesen und
+schreiben nur den Timer dieses Thermostats.
+
+Die Fritzbox führt für eine Gruppe und für jedes Mitglied einen eigenen Timer, und das
+Thermostat heizt nach seinem eigenen. Die Fritzbox-Oberfläche zeigt und bearbeitet aber den
+Plan der **Gruppe**: Nach `set_schedule` auf ein Mitglied zeigt sie weiter den alten Plan, und
+Speichern der Gruppe dort schreibt vermutlich den Plan der Gruppe zurück auf die Mitglieder. Das
+Attribut `fritzbox_group` am Sensor zeigt, dass ein Thermostat in einer Gruppe steckt. Wer die
+Pläne in Home Assistant pflegt, löscht die Gruppen am besten in der Fritzbox und nutzt
+stattdessen Bereiche: Eine Aktion mit einem Bereich als Ziel schreibt alle Thermostate darin:
+
+```yaml
+action: fritzbox_thermostat_presets.set_schedule
+target:
+  area_id: wohnzimmer
+data:
+  schedule:
+    monday: ["06:00-08:00", "17:00-22:00"]
+    tuesday: ["06:00-08:00", "17:00-22:00"]
+    wednesday: ["06:00-08:00", "17:00-22:00"]
+    thursday: ["06:00-08:00", "17:00-22:00"]
+    friday: ["06:00-08:00", "17:00-23:00"]
+    saturday: ["08:00-23:00"]
+    sunday: ["08:00-22:00"]
+```
+
+Ein Gerät, das die Fritzbox nicht mehr meldet (gelöschtes Thermostat oder gelöschte Gruppe),
+bleibt nicht verfügbar und lässt sich auf seiner Geräteseite über **Löschen** entfernen.
 
 ## Fehlerbehebung
 

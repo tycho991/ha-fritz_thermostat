@@ -17,6 +17,7 @@ from .schedule import COMFORT, MINUTES_PER_DAY, REDUCED, fritz_to_days, phase_at
 ATTR_SCHEDULE = "schedule"
 ATTR_NEXT_CHANGE = "next_change"
 ATTR_NEXT_PHASE = "next_phase"
+ATTR_FRITZBOX_GROUP = "fritzbox_group"
 
 STATE_OFF = "off"
 PHASES = {COMFORT: "comfort", REDUCED: "eco"}
@@ -84,6 +85,12 @@ class ScheduleSensor(ScheduleEntity, SensorEntity):
             self._unsub_timer()
             self._unsub_timer = None
 
+    def _group_name(self) -> str | None:
+        """Name of the Fritzbox group of the thermostat; the Fritzbox UI then shows the group's plan."""
+        presets = self.coordinator.presets
+        group_uid = (presets.data or {}).get(self._uid, {}).get("groupUid")
+        return presets.groups.get(group_uid, group_uid) if group_uid else None
+
     @callback
     def _update(self) -> None:
         """Calculate state and attributes from the timer and plan the next update."""
@@ -100,6 +107,7 @@ class ScheduleSensor(ScheduleEntity, SensorEntity):
             ATTR_SCHEDULE: fritz_to_days(entries) if entries else None,
             ATTR_NEXT_CHANGE: None,
             ATTR_NEXT_PHASE: None,
+            ATTR_FRITZBOX_GROUP: self._group_name(),
         }
 
         if self.timer.get("timerMode") != "weekly":

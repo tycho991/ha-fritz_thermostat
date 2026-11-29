@@ -45,7 +45,7 @@ async def test_keep_last_value_on_transient_connection_error(
     await setup_integration(hass, config_entry)
     assert hass.states.get(COMFORT).state == "22.0"
 
-    mock_api.get_thermostats.side_effect = FritzConnectionError("temporary outage")
+    mock_api.get_units.side_effect = FritzConnectionError("temporary outage")
     await config_entry.runtime_data.presets.async_refresh()
     await hass.async_block_till_done()
 
@@ -68,7 +68,7 @@ async def test_set_value_error(
 async def test_setup_auth_failure_starts_reauth(
     hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry
 ) -> None:
-    mock_api.get_thermostats.side_effect = FritzAuthError
+    mock_api.get_units.side_effect = FritzAuthError
     await setup_integration(hass, config_entry)
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
     assert any(flow["context"]["source"] == "reauth" for flow in hass.config_entries.flow.async_progress())

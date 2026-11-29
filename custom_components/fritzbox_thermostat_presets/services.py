@@ -131,7 +131,7 @@ def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermos
         ains = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
         if not ains:
             continue
-        for entry_id in device.config_entries:
+        for entry_id in _device_config_entry_ids(device):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
                 continue
@@ -146,6 +146,13 @@ def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermos
     if not thermostats:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_thermostats")
     return thermostats
+
+
+def _device_config_entry_ids(device: dr.DeviceEntry) -> list[str]:
+    """Config entries of a device without the deprecated ``config_entries`` (gone in HA 2027.10)."""
+    if hasattr(device, "config_entry_id"):  # Home Assistant 2026.10+: one config entry per device
+        return [device.config_entry_id] if device.config_entry_id else []
+    return list(device.config_entries)  # pragma: no cover - older Home Assistant
 
 
 def _raise_errors(errors: list[tuple[Thermostat, FritzError]], translation_key: str, rights_hint: bool = True) -> None:

@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Log in again when the Fritzbox answers HTTP 400 with error code 3001 ("no permission"), which
   it reportedly uses for an expired session instead of 401/403, e.g. after a Fritzbox restart.
 - Show the error messages of the Fritzbox instead of the raw JSON response.
+- The schedule actions no longer use `DeviceEntry.config_entries`, which is deprecated since
+  Home Assistant 2026.10 and stops working in 2027.10.
 
 ## [0.1.3] - 2026-11-09
 

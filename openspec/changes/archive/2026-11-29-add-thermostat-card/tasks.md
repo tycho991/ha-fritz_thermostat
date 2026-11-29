@@ -19,7 +19,7 @@ Grundlage ist `main` ab 0.3.0. Neue Python-Logik für die Daten entsteht nicht. 
   - Prüfen: ein neuer Pytest gegen `days_to_fritz`/`validate_fritz` und ein Node-Test gegen `validate` laufen dieselben Fälle und sind grün.
 - [x] 2.3 Urlaub: laufender und nächster Zeitraum aus `periods`, Zeiten im Format `YYYY-MM-DD HH:00:00` in einer gegebenen Zeitzone, Vorgaben (nächste volle Stunde, morgen 00:00), Formatieren von Datum und Uhrzeit mit Sprache und Zeitzone.
   - Prüfen: Node-Tests mit Zeitzone `Europe/Berlin` für einen Zeitraum über Silvester, einen laufenden Zeitraum und einen Tag mit Zeitumstellung.
-- [ ] 2.4 CI-Job `frontend` in `.github/workflows/tests.yml` mit `jdx/mise-action` (`install_args: node`) und `node --test 'tests/frontend/*.test.mjs'`.
+- [x] 2.4 CI-Job `frontend` in `.github/workflows/tests.yml` mit `jdx/mise-action` (`install_args: node`) und `node --test 'tests/frontend/*.test.mjs'`.
   - Prüfen: Der Job läuft auf dem Branch grün.
   - Ein absichtlich falscher Fall im Fixture lässt Pytest und Node-Test fehlschlagen. Das prüfe ich nur lokal und nehme es wieder zurück.
 
@@ -78,13 +78,14 @@ Grundlage ist `main` ab 0.3.0. Neue Python-Logik für die Daten entsteht nicht. 
 
 ## 6. Integrationsprüfung
 
-- [ ] 6.1 Gesamte Testsuite, `node --test 'tests/frontend/*.test.mjs'`, ruff, hassfest und `openspec validate add-thermostat-card --strict`. Prüfen: alles grün, auch die CI-Workflows auf dem Branch.
-- [ ] 6.2 Durchlauf in `ha-dev` nach Freigabe und mit benanntem Thermostat, höchstens etwa 5 Minuten. Vorher den Stand sichern, danach zurückspielen.
+- [x] 6.1 Gesamte Testsuite, `node --test 'tests/frontend/*.test.mjs'`, ruff, hassfest und `openspec validate add-thermostat-card --strict`. Prüfen: alles grün, auch die CI-Workflows auf dem Branch.
+- [x] 6.2 Durchlauf in `ha-dev` nach Freigabe und mit benanntem Thermostat, höchstens etwa 5 Minuten. Vorher den Stand sichern, danach zurückspielen.
   - Plan in der Karte ändern und speichern, Zeitplan per Chip aus- und einschalten.
   - Eine Temperatur ändern.
   - Urlaub hinzufügen und entfernen, Abwesenheit starten und beenden.
   - Prüfen: Jeder Schritt steht auf der Box, wie das Skript sie liest. Die Rücksicherung gleicht der Sicherung. Ergebnisse als Tabelle in `docs/fritzbox-timer-notes.md`.
-- [ ] 6.3 Der Nutzer prüft die Karte in der HA-App auf dem Handy. Prüfen: seine Rückmeldung ist eingearbeitet oder als bekannte Einschränkung im README vermerkt.
+- [x] 6.3 Der Nutzer prüft die Karte in der HA-App auf dem Handy. Prüfen: seine Rückmeldung ist eingearbeitet oder als bekannte Einschränkung im README vermerkt.
+  - Ergebnis: Der Nutzer hat die Karte am 29.11.2026 auf der produktiven Instanz (gravitino, HA 2026.11.3) ausprobiert und ohne Anmerkungen fortgesetzt; keine bekannte Einschränkung für das README.
 
 ## Workflow follow-up
 

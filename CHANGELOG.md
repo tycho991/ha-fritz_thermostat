@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+### Added
+
+- Thermostat card `custom:fritz-thermostat-card`, shipped with the integration and loaded in every
+  dashboard automatically (no resource entry, no separate HACS download). Per room it shows the
+  current phase, the chips "Schedule active" (tap to switch) and "Holiday", and fields for the
+  comfort, eco and holiday temperature.
+- Weekly schedule in the card: drag and resize comfort blocks in 15-minute steps, add blocks by
+  double click or "+", copy a day to other days, edit by keyboard; the REST API rules are checked
+  while editing, *Save* calls `set_schedule` and can write the same plan to other rooms.
+- Holidays in the card: list of the periods with *Remove*, *Away now until …* / *End absence* and
+  a form to plan a holiday, optionally for all rooms of the card.
+- Visual card editor to choose the thermostats; German and English texts, light and dark theme,
+  phone width.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

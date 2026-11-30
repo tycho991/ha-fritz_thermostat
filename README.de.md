@@ -27,6 +27,8 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 - **Urlaub und Abwesenheit** mit Aktionen, Binary Sensor **Urlaub aktiv** und Entität
   **Urlaubstemperatur**; beendete Urlaube werden automatisch gelöscht
 - **Thermostat-Karte** fürs Dashboard: Wochenplan, Temperaturen und Urlaub je Raum bearbeiten
+- **Thermostat-Karte mit Regler**: die Thermostat-Karte von Home Assistant für FRITZ!SmartHome mit
+  einem Symbol, das den Wochenplan des Raums öffnet
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Einrichtung über die Oberfläche, kein YAML nötig
@@ -155,9 +157,62 @@ entities:                      # Zeitplan-Sensoren; weglassen für alle Thermost
   laufendem Urlaub **Abwesenheit beenden**) und ein Formular für einen Urlaub mit Beginn und Ende
   (Datum und volle Stunde) und optionaler Temperatur. Beides lässt sich auf alle Räume der Karte
   anwenden.
+- **Verknüpfte Räume:** Mit `linked: true` behandelt die Karte alle ihre Räume wie einen, etwa die
+  beiden Regler eines Zimmers. Sie zeigt Plan und Werte des ersten Raums unter der Überschrift
+  `title` (sonst die Raumnamen), und jede Änderung geht an alle Räume: Plan, Komfort- und
+  Eco-Temperatur, Zeitplan-Schalter, Urlaub und Abwesenheit. Unterscheiden sich die Räume, nennt ein
+  Hinweis, worin.
+
+```yaml
+type: custom:fritz-thermostat-card
+title: Bad
+linked: true
+entities:
+  - sensor.bad_links_zeitplan
+  - sensor.bad_rechts_zeitplan
+```
 
 Die Karte folgt der Sprache deines Benutzerprofils (Deutsch oder Englisch) und der Zeitzone von
 Home Assistant und funktioniert im hellen und dunklen Theme und auf dem Handy.
+
+### Thermostat-Karte mit Regler
+
+Wer zusätzlich die AVM-Integration **FRITZ!SmartHome** (`fritzbox`, Teil von Home Assistant)
+nutzt, bekommt eine zweite Karte, die deren runde Thermostat-Karte mit dem Wochenplan verbindet. Sie
+zeigt die Thermostat-Karte von Home Assistant für eine Klima-Entität von FRITZ!SmartHome
+unverändert, mit einem kleinen Kalender-Symbol oben links. Das Symbol öffnet die oben beschriebene
+Thermostat-Karte für genau dieses Thermostat in einem Dialog: Wochenplan, Temperaturen und Urlaub.
+
+```yaml
+type: custom:fritz-thermostat-dial
+entity: climate.buero                      # Klima-Entität von FRITZ!SmartHome
+schedule_entity: sensor.buero_zeitplan     # optional, siehe unten
+name: Büro                                 # optional; weitere Optionen gehen an die Thermostat-Karte
+```
+
+![Thermostat-Karte mit Regler](assets/dial.de.png)
+
+- **Voraussetzung:** Die Klima-Entität kommt von FRITZ!SmartHome. Ohne sie zeigt die Karte nur
+  einen Hinweis; diese Integration braucht FRITZ!SmartHome nicht, nimm dann
+  `custom:fritz-thermostat-card`.
+- **Wochenplan finden:** Ohne `schedule_entity` sucht die Karte den Sensor *Zeitplan* desselben
+  Thermostats über die AIN (FRITZ!SmartHome nutzt die AIN als eindeutige ID der Klima-Entität),
+  danach über denselben Gerätenamen. Passt keiner oder mehr als einer, ist das Symbol gesperrt und
+  sagt das; setze dann `schedule_entity`.
+- **Gruppen:** `entity` darf auch eine Klima-Gruppe aus Reglern von FRITZ!SmartHome sein, etwa aus
+  [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). Die Karte liest die
+  Mitglieder aus dem Attribut `entity_id` oder `member_entities` (Climate Group Helper) und sucht für jedes den Wochenplan. Der Dialog zeigt dann
+  einen Plan für alle Mitglieder (`linked: true`, siehe oben): Speichern schreibt ihn auf jedes
+  Mitglied. Fehlt einem Mitglied der Sensor *Zeitplan*, ist das Symbol gesperrt; `schedule_entity`
+  nimmt dann auch eine Liste. Halte die Pläne der Mitglieder gleich, sonst sieht eine Gruppe, die
+  Änderungen zwischen ihren Mitgliedern spiegelt, unterschiedliche Schaltzeiten.
+- **Dialog:** Er schließt über ✕, Escape oder einen Tipp daneben und füllt auf dem Handy den
+  Bildschirm. Ungespeicherte Änderungen am Plan bleiben erhalten, solange die Seite offen ist, und
+  das Symbol zeigt einen Punkt.
+- Alle Schlüssel außer `entity` und `schedule_entity` (zum Beispiel `name`,
+  `show_current_as_primary`, `features`) gehen an die Thermostat-Karte. Hinzufügen geht im
+  Dashboard-Editor (**Karte hinzufügen → FRITZ!DECT Thermostat (Regler)**); der visuelle Editor
+  bietet die drei Felder, mit den Klima-Entitäten von FRITZ!SmartHome und Gruppen daraus.
 
 ### Aktion
 

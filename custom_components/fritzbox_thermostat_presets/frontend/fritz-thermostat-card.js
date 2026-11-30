@@ -2,7 +2,9 @@
 // Plain ES module without build step or dependencies. It writes only through the actions and
 // entities of the integration; all data comes from the states in `hass`.
 
-import * as model from "./model.js";
+// model.js with the same ?v= as this module: a cached copy of an older version cannot meet a newer
+// card after an update, and both cards share one instance.
+const model = await import(new URL(`./model.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 const CARD_TYPE = "fritz-thermostat-card";
 const EDITOR_TYPE = "fritz-thermostat-card-editor";
@@ -54,6 +56,8 @@ const TEXTS = {
     remove: "Delete",
     unsaved: "Unsaved changes",
     alsoFor: "Also save for:",
+    linkedFor: "Applies to {rooms}",
+    linkedDiffer: "The thermostats differ ({items}). Shown are the values of {room}; a change applies to all.",
     save: "Save",
     discard: "Discard",
     staleHint: "The schedule has been changed on the FRITZ!Box in the meantime.",
@@ -116,6 +120,8 @@ const TEXTS = {
     remove: "Löschen",
     unsaved: "Ungespeicherte Änderungen",
     alsoFor: "Auch speichern für:",
+    linkedFor: "Gilt für {rooms}",
+    linkedDiffer: "Die Regler sind unterschiedlich eingestellt ({items}). Angezeigt sind die Werte von {room}; eine Änderung gilt für alle.",
     save: "Speichern",
     discard: "Verwerfen",
     staleHint: "Der Plan wurde inzwischen auf der Fritzbox geändert.",
@@ -207,6 +213,7 @@ const STYLE = `
   * { box-sizing: border-box; }
   .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .title { font-size: 1.15em; font-weight: 500; margin: 0; }
+  .linked { margin: 2px 0 0; font-size: 0.9em; color: var(--secondary-text-color); }
   select, input, button { font: inherit; color: inherit; }
   select, input {
     background: var(--input-fill-color, transparent);
@@ -378,6 +385,8 @@ class FritzThermostatCard extends HTMLElement {
     if (config.entities !== undefined && !Array.isArray(config.entities)) {
       throw new Error("entities must be a list of schedule sensors");
     }
+    if (config.linked !== undefined && typeof config.linked !== "boolean") throw new Error("linked must be true or false");
+    if (config.title !== undefined && typeof config.title !== "string") throw new Error("title must be a text");
     this._config = { ...config, entities: (config.entities || []).map((entry) => (typeof entry === "string" ? entry : entry?.entity)) };
     this._refs = null;
     if (this._hass) this._update();
@@ -400,6 +409,11 @@ class FritzThermostatCard extends HTMLElement {
 
   get hass() {
     return this._hass;
+  }
+
+  /** True while a room has an unsaved draft of its plan (read by the dial card's dialog). */
+  get hasUnsavedChanges() {
+    return this._drafts.size > 0;
   }
 
   getCardSize() {
@@ -499,8 +513,10 @@ class FritzThermostatCard extends HTMLElement {
     }
     const room = this._room;
     // Only redraw when something of the shown room changed
+    // Linked rooms: the other rooms count too (hint on differences)
+    const shown = this._linked ? rooms : [room];
     const refs = room
-      ? [rooms.map((r) => r.id + r.name).join(), this._language, ...Object.values(room.entities).map((id) => this._hass.states[id])]
+      ? [rooms.map((r) => r.id + r.name).join(), this._language, ...shown.flatMap((r) => Object.values(r.entities).map((id) => this._hass.states[id]))]
       : [rooms.length, invalid.join(), this._language];
     if (this._refs && refs.length === this._refs.length && refs.every((ref, index) => ref === this._refs[index])) return;
     this._refs = refs;
@@ -510,6 +526,32 @@ class FritzThermostatCard extends HTMLElement {
 
   get _room() {
     return this._rooms.find((room) => room.id === this._roomId) || null;
+  }
+
+  /** `linked: true` with several rooms: one plan and one set of values, written to all rooms. */
+  get _linked() {
+    return this._config.linked === true && this._rooms.length > 1;
+  }
+
+  /** Entities of one role in all rooms when linked, else only in the shown room. */
+  _targets(role) {
+    const rooms = this._linked ? this._rooms : [this._room];
+    return rooms.map((room) => room?.entities[role]).filter(Boolean);
+  }
+
+  /** Labels of the values in which the linked rooms differ from the shown room. */
+  _linkedDifferences() {
+    if (!this._linked) return [];
+    const shown = this._room;
+    const others = this._rooms.filter((room) => room !== shown);
+    const value = (room, role) => this._state(role, room)?.state;
+    const checks = [
+      ["tabSchedule", (room) => JSON.stringify(this._currentSchedule(room))],
+      ["scheduleActive", (room) => value(room, "switch")],
+      ["comfortTemperature", (room) => value(room, "comfort")],
+      ["ecoTemperature", (room) => value(room, "eco")],
+    ];
+    return checks.filter(([, read]) => others.some((room) => read(room) !== read(shown))).map(([label]) => this._t(label));
   }
 
   _state(role, room = this._room) {
@@ -653,8 +695,17 @@ class FritzThermostatCard extends HTMLElement {
       .map((entity) => `<div class="message warning">${esc(this._t("invalidConfig", { entity }))}</div>`)
       .join("");
     const missing = this._room && !this._hasRegistry ? `<div class="message info">${esc(this._t("entitiesMissing"))}</div>` : "";
-    let title = `<h2 class="title">${esc(this._t("name"))}</h2>`;
-    if (this._rooms.length === 1) title = `<h2 class="title">${esc(this._rooms[0].name)}</h2>`;
+    let title = `<h2 class="title">${esc(this._config.title || this._t("name"))}</h2>`;
+    if (this._rooms.length === 1) title = `<h2 class="title">${esc(this._config.title || this._rooms[0].name)}</h2>`;
+    if (this._linked) {
+      const names = this._rooms.map((room) => room.name);
+      const differences = this._linkedDifferences();
+      const differ = differences.length
+        ? `<div class="message warning">${esc(this._t("linkedDiffer", { items: differences.join(", "), room: this._room.name }))}</div>`
+        : "";
+      title = `<h2 class="title">${esc(this._config.title || names.join(" + "))}</h2>`;
+      return `<div class="header">${title}</div><p class="linked">${esc(this._t("linkedFor", { rooms: names.join(", ") }))}</p>${differ}${invalid}${missing}`;
+    }
     if (this._rooms.length > 1) {
       const options = this._rooms
         .map((room) => `<option value="${esc(room.id)}" ${room.id === this._roomId ? "selected" : ""}>${esc(room.name)}</option>`)
@@ -716,7 +767,7 @@ class FritzThermostatCard extends HTMLElement {
         const known = !["unknown", "unavailable", ""].includes(state.state);
         const attrs = state.attributes || {};
         const placeholder = role === "holidayTemperature" && !known ? this._t("holidayTemperatureUnknown") : "";
-        return `<label>${esc(this._t(label))}<span class="field"><input type="number" inputmode="decimal" data-action="temperature" data-entity="${esc(state.entity_id)}"
+        return `<label>${esc(this._t(label))}<span class="field"><input type="number" inputmode="decimal" data-action="temperature" data-role="${esc(role)}"
           min="${esc(attrs.min ?? 8)}" max="${esc(attrs.max ?? 28)}" step="${esc(attrs.step ?? 0.5)}"
           value="${known ? esc(state.state) : ""}" placeholder="${esc(placeholder)}" ${unavailable || this._busy ? "disabled" : ""}
           aria-label="${esc(`${this._t("temperatures")}: ${this._t(label)}`)}" style="${placeholder ? "width: 11.5em" : ""}">°C</span></label>`;
@@ -820,7 +871,7 @@ class FritzThermostatCard extends HTMLElement {
 
   _renderSaveBar(draft, invalid) {
     const stale = draft.base !== JSON.stringify(this._currentSchedule());
-    const others = this._rooms.filter((room) => room.id !== this._roomId);
+    const others = this._linked ? [] : this._rooms.filter((room) => room.id !== this._roomId);
     const targets = others.length
       ? `<span class="grow">${esc(this._t("alsoFor"))}</span><div class="checks">${others
           .map(
@@ -880,7 +931,7 @@ class FritzThermostatCard extends HTMLElement {
     const periods = model.parsePeriods(holiday.attributes.periods);
     const now = Date.now();
     const running = model.runningPeriod(periods, now);
-    const multi = this._rooms.length > 1;
+    const multi = this._rooms.length > 1 && !this._linked;
 
     const list = periods.length
       ? `<ul class="periods">${periods
@@ -1003,7 +1054,13 @@ class FritzThermostatCard extends HTMLElement {
         this._render();
         break;
       case "toggle-schedule":
-        this._call("switch", "toggle", {}, { entity_id: this._room.entities.switch });
+        if (this._linked) {
+          // Switch all to the opposite of the shown room, so differing rooms end up equal
+          const on = this._state("switch")?.state === "on";
+          this._call("switch", on ? "turn_off" : "turn_on", {}, { entity_id: this._targets("switch") });
+        } else {
+          this._call("switch", "toggle", {}, { entity_id: this._room.entities.switch });
+        }
         break;
       case "add": {
         if (!this._editable()) return;
@@ -1056,7 +1113,11 @@ class FritzThermostatCard extends HTMLElement {
         const period = model.parsePeriods(this._state("holiday").attributes.periods).find((p) => p.start === start);
         if (!period) return;
         const text = `${this._formatMoment(period.start, { year: true })} – ${this._formatMoment(period.end, { year: true })}`;
-        const entity = this._room.entities.schedule;
+        // Linked: every room that has a period starting then (clear_holidays fails for the others)
+        const rooms = this._linked ? this._rooms : [this._room];
+        const entity = rooms
+          .filter((room) => model.parsePeriods(this._state("holiday", room)?.attributes?.periods).some((p) => p.start === start))
+          .map((room) => room.entities.schedule);
         this._askConfirm(this._t("confirmRemoveHoliday", { period: text }), () =>
           this._call(DOMAIN, "clear_holidays", { start: model.dateKey(start, this._timeZone) }, { entity_id: entity }),
         );
@@ -1113,7 +1174,7 @@ class FritzThermostatCard extends HTMLElement {
     } else if (action === "temperature") {
       const value = Number(target.value);
       if (target.value === "" || !Number.isFinite(value)) return;
-      this._call("number", "set_value", { value }, { entity_id: target.dataset.entity });
+      this._call("number", "set_value", { value }, { entity_id: this._targets(target.dataset.role) });
     } else if (action === "block-start" || action === "block-end") {
       const { day, index } = this._selected;
       const block = [...this._days()[day][index]];
@@ -1164,7 +1225,7 @@ class FritzThermostatCard extends HTMLElement {
   }
 
   _holidayTargets(all) {
-    return all ? this._rooms.filter((room) => room.entities.holiday).map((room) => room.entities.schedule) : this._room.entities.schedule;
+    return all || this._linked ?this._rooms.filter((room) => room.entities.holiday).map((room) => room.entities.schedule) : this._room.entities.schedule;
   }
 
   async _addHoliday() {
@@ -1206,7 +1267,9 @@ class FritzThermostatCard extends HTMLElement {
   async _save() {
     const draft = this._draft();
     if (!draft || this._ruleError(draft.days)) return;
-    const ids = [this._roomId, ...[...this._saveTargets].filter((id) => this._rooms.some((room) => room.id === id))];
+    const ids = this._linked
+      ? this._rooms.map((room) => room.id)
+      : [this._roomId, ...[...this._saveTargets].filter((id) => this._rooms.some((room) => room.id === id))];
     const before = new Map(ids.map((id) => [id, this._hass.states[id]]));
     const roomId = this._roomId;
     const ok = await this._call(DOMAIN, "set_schedule", { schedule: model.toSchedule(draft.days) }, { entity_id: ids });

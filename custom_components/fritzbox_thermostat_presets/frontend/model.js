@@ -290,3 +290,103 @@ export function isAfter({ date, hour }, now, timeZone) {
   const key = `${date} ${pad(hour)}`;
   return key > `${dateKey(now, timeZone)} ${pad(current.hour)}`;
 }
+
+// --- Climate entity → schedule sensor (thermostat dial card) ----------------------------------
+
+const AVM_PLATFORM = "fritzbox";
+const SCHEDULE_SUFFIX = "_schedule";
+
+/** AIN of a thermostat for comparing: no spaces, without the unit suffix "-1". */
+export function ainKey(value) {
+  return String(value ?? "")
+    .replace(/\s+/g, "")
+    .replace(/-1$/, "");
+}
+
+/** UID part of the unique_id of a schedule sensor ("<UID>_schedule"), null for other ids. */
+export function scheduleUid(uniqueId) {
+  const id = String(uniqueId ?? "");
+  return id.endsWith(SCHEDULE_SUFFIX) ? id.slice(0, -SCHEDULE_SUFFIX.length) : null;
+}
+
+/** Device name for comparing: trimmed and lower case. */
+export function nameKey(name) {
+  return String(name ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Name of a device as shown in Home Assistant: the user's name first. */
+export function deviceName(device) {
+  return device?.name_by_user || device?.name || "";
+}
+
+function single(matches) {
+  if (matches.length === 1) return { entity: matches[0].entityId };
+  return matches.length > 1 ? { entity: null, ambiguous: true } : null;
+}
+
+/**
+ * Schedule sensor for a climate entity of the AVM integration.
+ *
+ * explicit: entity id from `schedule_entity` or empty; climate: {uniqueId, platform, deviceName};
+ * candidates: [{entityId, uniqueId, deviceName}] of all schedule sensors of this integration.
+ * Returns {entity, reason} with reason explicit, ain, name, ambiguous, invalid or none.
+ */
+export function matchSchedule({ explicit, climate, candidates }) {
+  const list = candidates || [];
+  if (explicit) {
+    return list.some((candidate) => candidate.entityId === explicit)
+      ? { entity: explicit, reason: "explicit" }
+      : { entity: null, reason: "invalid" };
+  }
+  if (climate?.platform === AVM_PLATFORM && climate.uniqueId) {
+    const key = ainKey(climate.uniqueId);
+    const found = single(list.filter((candidate) => {
+      const uid = scheduleUid(candidate.uniqueId);
+      return uid !== null && ainKey(uid) === key;
+    }));
+    if (found) return found.ambiguous ? { entity: null, reason: "ambiguous" } : { entity: found.entity, reason: "ain" };
+  }
+  const name = nameKey(climate?.deviceName);
+  if (name) {
+    const found = single(list.filter((candidate) => nameKey(candidate.deviceName) === name));
+    if (found) return found.ambiguous ? { entity: null, reason: "ambiguous" } : { entity: found.entity, reason: "name" };
+  }
+  return { entity: null, reason: "none" };
+}
+
+/**
+ * Members of a climate group: the climate entities in the attribute `entity_id` (groups of Home
+ * Assistant, Climate Group Helper with "expose member entities") or `member_entities` (Climate
+ * Group Helper, always set). Empty for a single thermostat.
+ */
+export function groupMembers(attributes, own) {
+  const ids = [attributes?.entity_id, attributes?.member_entities].find(Array.isArray);
+  if (!ids) return [];
+  return [...new Set(ids.filter((id) => typeof id === "string" && id.startsWith("climate.") && id !== own))];
+}
+
+/**
+ * Schedule sensors for a thermostat or a group of thermostats.
+ *
+ * explicit: `schedule_entity` as entity id, list of entity ids or empty; climates: one entry per
+ * thermostat as for matchSchedule (the members of a group, or the single climate entity).
+ * Returns {entities, reason} with reason explicit, ain, name, group, ambiguous, invalid or none;
+ * with invalid also {invalid: <first wrong entry>}. A group only gets sensors when every member has one.
+ */
+export function matchSchedules({ explicit, climates, candidates }) {
+  const list = candidates || [];
+  const wanted = (Array.isArray(explicit) ? explicit : [explicit]).filter(Boolean);
+  if (wanted.length) {
+    const invalid = wanted.find((id) => !list.some((candidate) => candidate.entityId === id));
+    return invalid ? { entities: [], reason: "invalid", invalid } : { entities: [...new Set(wanted)], reason: "explicit" };
+  }
+  const members = climates || [];
+  if (!members.length) return { entities: [], reason: "none" };
+  const results = members.map((climate) => matchSchedule({ explicit: "", climate, candidates: list }));
+  if (results.some((result) => !result.entity)) {
+    return { entities: [], reason: results.some((result) => result.reason === "ambiguous") ? "ambiguous" : "none" };
+  }
+  return { entities: [...new Set(results.map((result) => result.entity))], reason: members.length > 1 ? "group" : results[0].reason };
+}

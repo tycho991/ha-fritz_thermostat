@@ -33,6 +33,8 @@ from dashboards, scripts and automations.
 - **Holidays and absence** with actions, a **Holiday active** sensor and a **Holiday temperature**
   entity; ended holidays are cleaned up automatically
 - **Thermostat card** for dashboards: edit the weekly schedule, temperatures and holidays per room
+- **Thermostat dial card**: Home Assistant's thermostat card for FRITZ!SmartHome with a button that
+  opens the weekly schedule of the room
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
 - Set up through the UI, no YAML required
@@ -157,9 +159,61 @@ entities:                      # schedule sensors; leave out for all thermostats
 - **Holiday:** list of the planned periods with **Remove**, **Away now until …** (or **End
   absence** while a holiday runs) and a form to plan a holiday with start and end (date and full
   hour) and an optional temperature. Both can be applied to all rooms of the card.
+- **Linked rooms:** with `linked: true` the card treats all its rooms as one, for example the two
+  thermostats of one room. It shows the plan and values of the first room, under the title
+  `title` (default: the room names), and every change goes to all rooms: the plan, comfort and eco
+  temperature, the schedule switch, holidays and absence. If the rooms differ, a notice says in
+  what.
+
+```yaml
+type: custom:fritz-thermostat-card
+title: Bathroom
+linked: true
+entities:
+  - sensor.bathroom_left_schedule
+  - sensor.bathroom_right_schedule
+```
 
 The card follows the language of your user profile (German or English) and the time zone of
 Home Assistant, and works in light and dark themes and on phones.
+
+### Thermostat dial card
+
+If you also use the AVM integration **FRITZ!SmartHome** (`fritzbox`, part of Home Assistant), a
+second card combines its round thermostat card with the weekly schedule. It shows Home Assistant's
+own thermostat card for a climate entity of FRITZ!SmartHome, unchanged, with a small calendar
+button in the upper left corner. The button opens the thermostat card described above for exactly
+this thermostat in a dialog: weekly schedule, temperatures and holidays.
+
+```yaml
+type: custom:fritz-thermostat-dial
+entity: climate.office                     # climate entity of FRITZ!SmartHome
+schedule_entity: sensor.office_schedule    # optional, see below
+name: Office                               # optional; other options go to the thermostat card
+```
+
+![Thermostat dial card](assets/dial.png)
+
+- **Requirement:** the climate entity comes from FRITZ!SmartHome. Without it the card only shows a
+  notice; this integration does not need FRITZ!SmartHome, use `custom:fritz-thermostat-card`
+  instead.
+- **Finding the schedule:** without `schedule_entity` the card looks for the schedule sensor of the
+  same thermostat by its AIN (FRITZ!SmartHome uses the AIN as the unique ID of the climate entity),
+  then by the same device name. If nothing or more than one sensor fits, the button is disabled and
+  says so; set `schedule_entity` then.
+- **Groups:** `entity` can also be a climate group of FRITZ!SmartHome thermostats, for example
+  from [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). The card reads the
+  members from the attribute `entity_id` or `member_entities` (Climate Group Helper) and finds the schedule of each one. The dialog then shows
+  one plan for all members (`linked: true`, see above): saving writes it to every member. If a
+  member has no schedule sensor, the button is disabled; `schedule_entity` also takes a list.
+  Keep the members' plans equal; a group that mirrors changes between its members otherwise sees
+  different switching times.
+- **Dialog:** close it with ✕, Escape or a tap next to it; on phones it fills the screen. Unsaved
+  changes to the plan are kept while the page stays open, and the button shows a dot.
+- All keys except `entity` and `schedule_entity` (for example `name`, `show_current_as_primary`,
+  `features`) are passed on to the thermostat card. Add the card in the dashboard editor
+  (**Add card → FRITZ!DECT Thermostat (dial)**); its visual editor offers the three fields, with
+  the climate entities of FRITZ!SmartHome and groups of them.
 
 ### Action
 

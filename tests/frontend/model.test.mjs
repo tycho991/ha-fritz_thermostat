@@ -174,3 +174,131 @@ test("isAfter compares date and hour in the time zone", () => {
   assert.ok(!model.isAfter({ date: "2026-11-29", hour: 20 }, now, BERLIN));
   assert.ok(model.isAfter({ date: "2026-12-01", hour: 0 }, now, BERLIN));
 });
+
+// --- Climate entity → schedule sensor --------------------------------------------------------
+
+const sensor = (entityId, uid, name) => ({ entityId, uniqueId: `${uid}_schedule`, deviceName: name });
+const SENSORS = [
+  sensor("sensor.bad_zeitplan", "12345 0000001", " FRITZ!DECT 301 Bad"),
+  sensor("sensor.kueche_zeitplan", "12345 0000002", "FRITZ!DECT 301 Küche"),
+];
+
+test("AIN key ignores spaces and the unit suffix", () => {
+  assert.equal(model.ainKey("12345 0000001"), "123450000001");
+  assert.equal(model.ainKey("123450000001"), "123450000001");
+  assert.equal(model.ainKey("12345 0000001-1"), "123450000001");
+  assert.equal(model.ainKey(undefined), "");
+  assert.equal(model.scheduleUid("12345 0000001_schedule"), "12345 0000001");
+  assert.equal(model.scheduleUid("12345 0000001_comfort_temperature"), null);
+  assert.equal(model.nameKey("  FRITZ!DECT 301 Bad "), "fritz!dect 301 bad");
+});
+
+test("schedule sensor by AIN, with and without spaces and suffix", () => {
+  for (const uniqueId of ["12345 0000001", "123450000001", "12345 0000001-1"]) {
+    const climate = { uniqueId, platform: "fritzbox", deviceName: "Anders benannt" };
+    assert.deepEqual(model.matchSchedule({ climate, candidates: SENSORS }), { entity: "sensor.bad_zeitplan", reason: "ain" });
+  }
+});
+
+test("explicit schedule_entity wins over the AIN, an invalid one is not replaced", () => {
+  const climate = { uniqueId: "12345 0000001", platform: "fritzbox", deviceName: "FRITZ!DECT 301 Bad" };
+  assert.deepEqual(model.matchSchedule({ explicit: "sensor.kueche_zeitplan", climate, candidates: SENSORS }), {
+    entity: "sensor.kueche_zeitplan",
+    reason: "explicit",
+  });
+  assert.deepEqual(model.matchSchedule({ explicit: "sensor.temperatur_bad", climate, candidates: SENSORS }), {
+    entity: null,
+    reason: "invalid",
+  });
+});
+
+test("schedule sensor by device name, trimmed and case-insensitive", () => {
+  const climate = { uniqueId: "99999 9999999", platform: "fritzbox", deviceName: "fritz!dect 301 bad" };
+  assert.deepEqual(model.matchSchedule({ climate, candidates: SENSORS }), { entity: "sensor.bad_zeitplan", reason: "name" });
+});
+
+test("device name prefers the name given by the user", () => {
+  assert.equal(model.deviceName({ name: "FRITZ!DECT 301 Bad", name_by_user: "Badezimmer" }), "Badezimmer");
+  assert.equal(model.deviceName({ name: "FRITZ!DECT 301 Bad", name_by_user: null }), "FRITZ!DECT 301 Bad");
+  assert.equal(model.deviceName(undefined), "");
+  const candidates = [sensor("sensor.bad_zeitplan", "12345 0000001", model.deviceName({ name: "x", name_by_user: "Badezimmer" }))];
+  const climate = { uniqueId: "", platform: "fritzbox", deviceName: "Badezimmer" };
+  assert.equal(model.matchSchedule({ climate, candidates }).reason, "name");
+});
+
+test("two devices with the same name give no match", () => {
+  const candidates = [...SENSORS, sensor("sensor.bad_2_zeitplan", "12345 0000003", "FRITZ!DECT 301 Bad")];
+  const climate = { uniqueId: "99999 9999999", platform: "fritzbox", deviceName: "FRITZ!DECT 301 Bad" };
+  assert.deepEqual(model.matchSchedule({ climate, candidates }), { entity: null, reason: "ambiguous" });
+});
+
+test("the AIN only counts for the AVM integration", () => {
+  const climate = { uniqueId: "12345 0000001", platform: "other", deviceName: "Wohnzimmer" };
+  assert.deepEqual(model.matchSchedule({ climate, candidates: SENSORS }), { entity: null, reason: "none" });
+  assert.deepEqual(model.matchSchedule({ climate: null, candidates: SENSORS }), { entity: null, reason: "none" });
+  assert.deepEqual(model.matchSchedule({ climate: { platform: "fritzbox" }, candidates: [] }), { entity: null, reason: "none" });
+});
+
+test("group members come from the attribute entity_id", () => {
+  assert.deepEqual(model.groupMembers({ entity_id: ["climate.links", "climate.rechts", "climate.links"] }, "climate.wohnzimmer"), [
+    "climate.links",
+    "climate.rechts",
+  ]);
+  assert.deepEqual(model.groupMembers({ entity_id: ["climate.wohnzimmer", "sensor.x", 3] }, "climate.wohnzimmer"), []);
+  assert.deepEqual(model.groupMembers({ temperature: 21 }, "climate.bad"), []);
+  // Climate Group Helper without "expose member entities"
+  assert.deepEqual(model.groupMembers({ member_entities: ["climate.links", "climate.rechts"] }, "climate.wohnzimmer"), [
+    "climate.links",
+    "climate.rechts",
+  ]);
+  assert.deepEqual(model.groupMembers({ entity_id: "climate.bad" }, "climate.x"), []);
+  assert.deepEqual(model.groupMembers(undefined, "climate.x"), []);
+});
+
+const avm = (uniqueId, deviceName = "") => ({ platform: "fritzbox", uniqueId, deviceName });
+
+test("a group gets the schedule sensors of all members", () => {
+  const climates = [avm("12345 0000001"), avm("12345 0000002")];
+  assert.deepEqual(model.matchSchedules({ climates, candidates: SENSORS }), {
+    entities: ["sensor.bad_zeitplan", "sensor.kueche_zeitplan"],
+    reason: "group",
+  });
+  // a single thermostat keeps the reason of matchSchedule
+  assert.deepEqual(model.matchSchedules({ climates: [avm("12345 0000002")], candidates: SENSORS }), {
+    entities: ["sensor.kueche_zeitplan"],
+    reason: "ain",
+  });
+  // members that end up at the same sensor count once
+  assert.deepEqual(model.matchSchedules({ climates: [avm("12345 0000001"), avm("123450000001-1")], candidates: SENSORS }).entities, [
+    "sensor.bad_zeitplan",
+  ]);
+});
+
+test("a group without a sensor for every member gets none", () => {
+  const climates = [avm("12345 0000001"), avm("99999 0000009")];
+  assert.deepEqual(model.matchSchedules({ climates, candidates: SENSORS }), { entities: [], reason: "none" });
+  const twins = [sensor("sensor.a", "1", "Bad"), sensor("sensor.b", "2", "Bad")];
+  assert.deepEqual(model.matchSchedules({ climates: [avm("x", "Bad"), avm("12345 0000001")], candidates: [...twins, ...SENSORS] }), {
+    entities: [],
+    reason: "ambiguous",
+  });
+  assert.deepEqual(model.matchSchedules({ climates: [], candidates: SENSORS }), { entities: [], reason: "none" });
+});
+
+test("schedule_entity as entity id or list", () => {
+  const climates = [avm("12345 0000001"), avm("12345 0000002")];
+  assert.deepEqual(model.matchSchedules({ explicit: "sensor.kueche_zeitplan", climates, candidates: SENSORS }), {
+    entities: ["sensor.kueche_zeitplan"],
+    reason: "explicit",
+  });
+  assert.deepEqual(
+    model.matchSchedules({ explicit: ["sensor.kueche_zeitplan", "sensor.bad_zeitplan", ""], climates, candidates: SENSORS }),
+    { entities: ["sensor.kueche_zeitplan", "sensor.bad_zeitplan"], reason: "explicit" },
+  );
+  assert.deepEqual(model.matchSchedules({ explicit: ["sensor.bad_zeitplan", "sensor.temperatur_bad"], climates, candidates: SENSORS }), {
+    entities: [],
+    reason: "invalid",
+    invalid: "sensor.temperatur_bad",
+  });
+  assert.equal(model.matchSchedules({ explicit: [], climates, candidates: SENSORS }).reason, "group");
+});

@@ -1,0 +1,23 @@
+{
+  "comment": "Shared cases for the schedule rules: tests/test_schedule_rules.py runs them against schedule.py, tests/frontend/model.test.mjs against frontend/model.js. Missing weekdays are empty. error is null for a valid plan, else the translation key and the weekday the integration reports.",
+  "cases": [
+    {"name": "plan of the fixture", "schedule": {"monday": ["08:00-18:00"], "tuesday": ["08:00-18:00"], "wednesday": ["08:00-18:00"], "thursday": ["08:00-18:00"], "friday": ["08:00-18:00"], "saturday": ["08:00-20:00"], "sunday": ["08:00-20:00"]}, "error": null},
+    {"name": "overlapping windows", "schedule": {"monday": ["06:00-09:00", "08:00-10:00"]}, "error": {"key": "overlapping_windows", "day": "monday"}},
+    {"name": "same start", "schedule": {"monday": ["06:00-08:00", "06:00-07:00"]}, "error": {"key": "overlapping_windows", "day": "monday"}},
+    {"name": "overlap on a later day", "schedule": {"monday": ["06:00-08:00"], "thursday": ["10:00-12:00", "11:45-13:00"]}, "error": {"key": "overlapping_windows", "day": "thursday"}},
+    {"name": "five windows on a day", "schedule": {"tuesday": ["01:00-02:00", "03:00-04:00", "05:00-06:00", "07:00-08:00", "09:00-10:00"]}, "error": {"key": "too_many_switches", "day": "tuesday"}},
+    {"name": "four windows on a day", "schedule": {"tuesday": ["01:00-02:00", "03:00-04:00", "05:00-06:00", "07:00-08:00"]}, "error": null},
+    {"name": "five windows, two touching", "schedule": {"wednesday": ["01:00-02:00", "02:00-04:00", "05:00-06:00", "07:00-08:00", "09:00-10:00"]}, "error": null},
+    {"name": "fifth switch to eco from a period of the day before", "schedule": {"sunday": ["23:00-24:00"], "monday": ["00:00-01:00", "02:00-03:00", "04:00-05:00", "06:00-07:00", "08:00-09:00"]}, "error": {"key": "too_many_switches", "day": "monday"}},
+    {"name": "empty plan", "schedule": {}, "error": {"key": "no_comfort", "day": null}},
+    {"name": "touching across midnight", "schedule": {"friday": ["22:00-24:00"], "saturday": ["00:00-01:00"]}, "error": null},
+    {"name": "touching across the end of the week", "schedule": {"sunday": ["20:00-24:00"], "monday": ["00:00-06:00"]}, "error": null},
+    {"name": "window across midnight as input", "schedule": {"friday": ["22:00-01:00"]}, "error": null},
+    {"name": "always comfort", "schedule": {"monday": ["00:00-24:00"], "tuesday": ["00:00-24:00"], "wednesday": ["00:00-24:00"], "thursday": ["00:00-24:00"], "friday": ["00:00-24:00"], "saturday": ["00:00-24:00"], "sunday": ["00:00-24:00"]}, "error": null},
+    {"name": "not on the grid", "schedule": {"monday": ["06:10-08:00"]}, "error": {"key": "not_on_grid", "day": "monday"}},
+    {"name": "end not on the grid", "schedule": {"saturday": ["06:00-08:05"]}, "error": {"key": "not_on_grid", "day": "saturday"}},
+    {"name": "invalid format", "schedule": {"monday": ["6-8"]}, "error": {"key": "invalid_window", "day": "monday"}},
+    {"name": "start equals end", "schedule": {"monday": ["06:00-06:00"]}, "error": {"key": "invalid_window", "day": "monday"}},
+    {"name": "hour out of range", "schedule": {"monday": ["06:00-25:00"]}, "error": {"key": "invalid_window", "day": "monday"}}
+  ]
+}

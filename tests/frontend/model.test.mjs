@@ -1,0 +1,176 @@
+// Tests for frontend/model.js. Run: node --test tests/frontend/
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import * as model from "../../custom_components/fritzbox_thermostat_presets/frontend/model.js";
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf-8"));
+const BERLIN = "Europe/Berlin";
+const empty = () => model.WEEKDAYS.map(() => []);
+const at = (hours, minutes = 0) => hours * 60 + minutes;
+
+// --- Day format ------------------------------------------------------------------------------
+
+test("day format to blocks and back", () => {
+  const schedule = {
+    monday: ["06:00-08:00", "17:00-22:00"],
+    tuesday: [],
+    wednesday: [],
+    thursday: [],
+    friday: ["22:00-24:00"],
+    saturday: ["00:00-01:00"],
+    sunday: [],
+  };
+  const days = model.fromSchedule(schedule);
+  assert.deepEqual(days[0], [[360, 480], [1020, 1320]]);
+  assert.deepEqual(days[4], [[1320, 1440]]);
+  assert.deepEqual(model.toSchedule(days), schedule);
+});
+
+test("round trip of the plan of the fixture", () => {
+  // fritz_to_days of tests/fixtures/thermostat_config.json
+  const schedule = fixture("schedule_rules.json").cases.find((c) => c.name === "plan of the fixture").schedule;
+  assert.deepEqual(model.toSchedule(model.fromSchedule(schedule)), schedule);
+});
+
+test("missing or unreadable attribute gives an empty week", () => {
+  assert.deepEqual(model.fromSchedule(null), empty());
+  assert.deepEqual(model.fromSchedule({ monday: ["junk", "06:00-07:00"] })[0], [[360, 420]]);
+});
+
+test("window across midnight is split", () => {
+  const days = model.fromSchedule({ sunday: ["22:00-01:00"] });
+  assert.deepEqual(days[6], [[1320, 1440]]);
+  assert.deepEqual(days[0], [[0, 60]]);
+});
+
+test("toSchedule always has seven sorted days", () => {
+  const days = empty();
+  days[2] = [[600, 660], [60, 120]];
+  const schedule = model.toSchedule(days);
+  assert.deepEqual(Object.keys(schedule), model.WEEKDAYS);
+  assert.deepEqual(schedule.wednesday, ["01:00-02:00", "10:00-11:00"]);
+});
+
+test("sameDays ignores order", () => {
+  assert.ok(model.sameDays([[[60, 120], [0, 30]], [], [], [], [], [], []], [[[0, 30], [60, 120]], [], [], [], [], [], []]));
+  assert.ok(!model.sameDays([[[0, 30]], [], [], [], [], [], []], empty()));
+});
+
+// --- Editing (spec: Blöcke bearbeiten, Tag kopieren) ----------------------------------------
+
+test("move by 37 minutes snaps to 06:30-08:30", () => {
+  assert.deepEqual(model.moveBlock([at(6), at(8)], 37), [at(6, 30), at(8, 30)]);
+});
+
+test("move beyond the end of the day keeps the length", () => {
+  assert.deepEqual(model.moveBlock([at(22), at(23, 30)], 120), [at(22, 30), at(24)]);
+  assert.deepEqual(model.moveBlock([at(1), at(2)], -300), [0, at(1)]);
+});
+
+test("end dragged to shortly before 09:10 gives 09:15", () => {
+  assert.deepEqual(model.resizeEnd([at(6), at(8)], at(9, 9)), [at(6), at(9, 15)]);
+});
+
+test("resizing keeps at least one grid step and the day", () => {
+  assert.deepEqual(model.resizeEnd([at(6), at(8)], at(5)), [at(6), at(6, 15)]);
+  assert.deepEqual(model.resizeEnd([at(6), at(8)], at(25)), [at(6), at(24)]);
+  assert.deepEqual(model.resizeStart([at(6), at(8)], at(9)), [at(7, 45), at(8)]);
+  assert.deepEqual(model.resizeStart([at(6), at(8)], -50), [0, at(8)]);
+  assert.deepEqual(model.resizeStart([at(6), at(8)], at(5, 8)), [at(5, 15), at(8)]);
+});
+
+test("double click at 13:20 creates 13:15-14:15", () => {
+  assert.deepEqual(model.blockAt(at(13, 20)), [at(13, 15), at(14, 15)]);
+  assert.deepEqual(model.blockAt(at(23, 50)), [at(23), at(24)]);
+});
+
+test("plus finds the first free hour from 06:00, else from 00:00", () => {
+  assert.deepEqual(model.freeBlock([]), [at(6), at(7)]);
+  assert.deepEqual(model.freeBlock([[at(6), at(8)]]), [at(8), at(9)]);
+  assert.deepEqual(model.freeBlock([[at(5), at(24)]]), [0, at(1)]);
+  assert.deepEqual(model.freeBlock([[at(0, 30), at(24)]]), null);
+  assert.deepEqual(model.freeBlock([[0, at(24)]]), null);
+});
+
+test("copy Monday to Tuesday to Friday replaces their blocks", () => {
+  const days = empty();
+  days[0] = [[at(6), at(8)], [at(17), at(22)]];
+  days[1] = [[at(10), at(11)]];
+  const copied = model.copyDay(days, 0, [1, 2, 3, 4, 0]);
+  for (const index of [0, 1, 2, 3, 4]) assert.deepEqual(copied[index], days[0]);
+  assert.deepEqual(copied[5], []);
+  copied[1][0][0] = 0; // copies do not share arrays
+  assert.equal(days[0][0][0], at(6));
+});
+
+// --- Rules (shared with schedule.py) ----------------------------------------------------------
+
+for (const rule of fixture("schedule_rules.json").cases) {
+  test(`rule case: ${rule.name}`, () => {
+    const result = model.validateSchedule(rule.schedule);
+    if (rule.error === null) {
+      assert.equal(result, null);
+    } else {
+      assert.equal(result?.key, rule.error.key);
+      assert.equal(result?.day, rule.error.day);
+    }
+  });
+}
+
+test("validate reports the overlapping window", () => {
+  const days = empty();
+  days[0] = [[at(6), at(8)], [at(7), at(9)]];
+  assert.deepEqual(model.validate(days), { key: "overlapping_windows", day: "monday", window: "07:00-09:00" });
+});
+
+// --- Holidays ---------------------------------------------------------------------------------
+
+const PERIODS = [
+  { start: "2027-02-10T00:00:00+01:00", end: "2027-02-15T00:00:00+01:00" },
+  { start: "2026-12-20T08:00:00+01:00", end: "2027-01-04T00:00:00+01:00" },
+];
+
+test("periods are sorted; running and next period", () => {
+  const periods = model.parsePeriods(PERIODS);
+  assert.equal(periods[0].start, Date.parse("2026-12-20T08:00:00+01:00"));
+  const silvester = Date.parse("2026-12-31T23:30:00+01:00");
+  assert.equal(model.runningPeriod(periods, silvester), periods[0]);
+  assert.equal(model.nextPeriod(periods, silvester), periods[1]);
+  const november = Date.parse("2026-11-29T20:00:00+01:00");
+  assert.equal(model.runningPeriod(periods, november), null);
+  assert.equal(model.nextPeriod(periods, november), periods[0]);
+  // The end is exclusive
+  assert.equal(model.runningPeriod(periods, Date.parse("2027-01-04T00:00:00+01:00")), null);
+  assert.deepEqual(model.parsePeriods(null), []);
+  assert.deepEqual(model.parsePeriods([{ start: "junk", end: null }]), []);
+});
+
+test("date of the start in the time zone of Home Assistant", () => {
+  // 23:30 UTC on 19 December is already 20 December in Berlin
+  assert.equal(model.dateKey(Date.parse("2026-12-19T23:30:00Z"), BERLIN), "2026-12-20");
+  assert.equal(model.dateKey(Date.parse("2026-12-19T23:30:00Z"), "UTC"), "2026-12-19");
+});
+
+test("next full hour and tomorrow across New Year", () => {
+  const now = Date.parse("2026-12-31T23:20:00+01:00");
+  assert.deepEqual(model.nextFullHour(now, BERLIN), { date: "2027-01-01", hour: 0 });
+  assert.deepEqual(model.tomorrow(now, BERLIN), { date: "2027-01-01", hour: 0 });
+  assert.equal(model.serviceTime({ date: "2027-01-01", hour: 0 }), "2027-01-01 00:00:00");
+});
+
+test("next full hour on the day of a daylight saving change", () => {
+  // 29 March 2026: 02:00 does not exist in Berlin, 01:30 CET is followed by 03:00 CEST
+  assert.deepEqual(model.nextFullHour(Date.parse("2026-03-29T01:30:00+01:00"), BERLIN), { date: "2026-03-29", hour: 3 });
+  // 25 October 2026: 02:00-03:00 happens twice
+  assert.deepEqual(model.nextFullHour(Date.parse("2026-10-25T02:30:00+02:00"), BERLIN), { date: "2026-10-25", hour: 2 });
+  assert.deepEqual(model.addDays("2026-03-28", 1), "2026-03-29");
+});
+
+test("isAfter compares date and hour in the time zone", () => {
+  const now = Date.parse("2026-11-29T20:15:00+01:00");
+  assert.ok(model.isAfter({ date: "2026-11-29", hour: 21 }, now, BERLIN));
+  assert.ok(!model.isAfter({ date: "2026-11-29", hour: 20 }, now, BERLIN));
+  assert.ok(model.isAfter({ date: "2026-12-01", hour: 0 }, now, BERLIN));
+});

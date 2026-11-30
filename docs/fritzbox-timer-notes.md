@@ -161,6 +161,28 @@ were no longer reported: they stayed unavailable after the update and could be r
 thermostats kept their entities, `fritzbox_group` was empty for all of them. The automatic
 removal of devices of groups the box still reports is covered by the unit tests only.
 
+### Real test of the thermostat card (ha-dev, HA 2026.10.2, change `add-thermostat-card`)
+
+On 2026-11-29 with one FRITZ!DECT 301 (UID ending in 742). Every step was done in the card with
+headless Chrome (Playwright), the box was read directly after each step. The state was backed up
+first and restored at the end; the final configuration matched the backup (timer, comfort and eco
+temperature, summer and holiday periods). Duration 76 s.
+
+| Step in the card | Result on the box |
+|---|---|
+| Drag the Monday block 08:00–18:00 one hour to the right, *Save* | `set_schedule`: comfort@540, reduced@1140, the other days unchanged; the card dropped its draft after the reload |
+| Chip *Schedule active* off | `timerMode: disabled`; chip off, phase "Off" |
+| Chip *Schedule active* on | `timerMode: weekly`; the card shows "from Mon 09:00 Comfort", i.e. the plan saved before |
+| Comfort field +0.5 °C, Enter | `comfortTemperature` 20.5 °C |
+| Plan holiday 20 Dec 08:00 – 4 Jan 00:00, 16 °C | `startTime` 510240, `endTime` 4320, 16 °C; list and chip "from 20.12., 08:00" |
+| *Remove* that holiday, confirm | No periods, temperature `mode: unknown` |
+| *Away now until* tomorrow 18:00 | Period from the current full hour (480780) to 482040, 16 °C (remembered), `isHolidayActive: true`; the card offers *End absence* |
+| *End absence* | No periods, `isHolidayActive: false` |
+
+No error was shown in the card. Error messages of rejected actions were checked separately with
+a check that does not reach the box (`set_holiday` with the end before the start): the card shows
+the translated text of the integration in German and English and keeps the form input.
+
 ## Sources
 
 - [FRITZ! Smart Home REST API, FRITZ!OS 8.20](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)

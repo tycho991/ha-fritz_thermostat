@@ -1,6 +1,10 @@
 {
   "domain": "fritzbox_thermostat_presets",
   "name": "Thermostat Presets for Fritzbox",
+  "after_dependencies": [
+    "frontend",
+    "http"
+  ],
   "codeowners": [
     "@tombrain",
     "@tycho991"
@@ -14,5 +18,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tycho991/ha-fritz_thermostat/issues",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

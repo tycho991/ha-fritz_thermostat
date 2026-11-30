@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Without FRITZ!SmartHome the dial card shows a notice that points to `custom:fritz-thermostat-card`;
   the integration itself does not need FRITZ!SmartHome.
 - Visual editor for the dial card (climate entity, schedule sensor, name).
+- The dial card also takes a climate group of FRITZ!SmartHome thermostats (members in the
+  attribute `entity_id`, for example from Climate Group Helper). It finds the schedule of every
+  member, and the dialog edits one plan for all of them. `schedule_entity` also takes a list.
+- Option `linked: true` (with `title`) for the thermostat card: all rooms of the card are edited as
+  one, and the plan, temperatures, schedule switch, holidays and absence are written to all of them.
+  A notice shows when the rooms differ.
 
 ## [0.4.0] - 2026-11-29
 

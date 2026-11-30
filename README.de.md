@@ -157,6 +157,20 @@ entities:                      # Zeitplan-Sensoren; weglassen für alle Thermost
   laufendem Urlaub **Abwesenheit beenden**) und ein Formular für einen Urlaub mit Beginn und Ende
   (Datum und volle Stunde) und optionaler Temperatur. Beides lässt sich auf alle Räume der Karte
   anwenden.
+- **Verknüpfte Räume:** Mit `linked: true` behandelt die Karte alle ihre Räume wie einen, etwa die
+  beiden Regler eines Zimmers. Sie zeigt Plan und Werte des ersten Raums unter der Überschrift
+  `title` (sonst die Raumnamen), und jede Änderung geht an alle Räume: Plan, Komfort- und
+  Eco-Temperatur, Zeitplan-Schalter, Urlaub und Abwesenheit. Unterscheiden sich die Räume, nennt ein
+  Hinweis, worin.
+
+```yaml
+type: custom:fritz-thermostat-card
+title: Bad
+linked: true
+entities:
+  - sensor.bad_links_zeitplan
+  - sensor.bad_rechts_zeitplan
+```
 
 Die Karte folgt der Sprache deines Benutzerprofils (Deutsch oder Englisch) und der Zeitzone von
 Home Assistant und funktioniert im hellen und dunklen Theme und auf dem Handy.
@@ -185,13 +199,20 @@ name: Büro                                 # optional; weitere Optionen gehen a
   Thermostats über die AIN (FRITZ!SmartHome nutzt die AIN als eindeutige ID der Klima-Entität),
   danach über denselben Gerätenamen. Passt keiner oder mehr als einer, ist das Symbol gesperrt und
   sagt das; setze dann `schedule_entity`.
+- **Gruppen:** `entity` darf auch eine Klima-Gruppe aus Reglern von FRITZ!SmartHome sein, etwa aus
+  [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). Die Karte liest die
+  Mitglieder aus dem Attribut `entity_id` und sucht für jedes den Wochenplan. Der Dialog zeigt dann
+  einen Plan für alle Mitglieder (`linked: true`, siehe oben): Speichern schreibt ihn auf jedes
+  Mitglied. Fehlt einem Mitglied der Sensor *Zeitplan*, ist das Symbol gesperrt; `schedule_entity`
+  nimmt dann auch eine Liste. Halte die Pläne der Mitglieder gleich, sonst sieht eine Gruppe, die
+  Änderungen zwischen ihren Mitgliedern spiegelt, unterschiedliche Schaltzeiten.
 - **Dialog:** Er schließt über ✕, Escape oder einen Tipp daneben und füllt auf dem Handy den
   Bildschirm. Ungespeicherte Änderungen am Plan bleiben erhalten, solange die Seite offen ist, und
   das Symbol zeigt einen Punkt.
 - Alle Schlüssel außer `entity` und `schedule_entity` (zum Beispiel `name`,
   `show_current_as_primary`, `features`) gehen an die Thermostat-Karte. Hinzufügen geht im
   Dashboard-Editor (**Karte hinzufügen → FRITZ!DECT Thermostat (Regler)**); der visuelle Editor
-  bietet die drei Felder.
+  bietet die drei Felder, mit den Klima-Entitäten von FRITZ!SmartHome und Gruppen daraus.
 
 ### Aktion
 

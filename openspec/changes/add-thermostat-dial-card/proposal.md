@@ -23,12 +23,16 @@ Die Karte `custom:fritz-thermostat-card` aus 0.4.0 ist ein Werkzeug zum Bearbeit
 - **Dialog:**
   - Er öffnet sich auch auf dem Handy, dort im Vollbild. Er schließt über ✕, die Escape-Taste oder einen Tipp neben den Dialog.
   - Ungespeicherte Änderungen am Wochenplan bleiben beim Schließen erhalten und erscheinen beim nächsten Öffnen wieder.
+- **Gruppen (ergänzt am 30.11.2026):** Zwei Regler in einem Zimmer regelt man in Home Assistant mit einer Klima-Gruppe, etwa aus *Climate Group Helper*. Home Assistant selbst hat keine Klima-Gruppen, und Fritzbox-Gruppen kommen weder über die AVM-Integration noch über diese Integration an.
+  - `entity` darf eine solche Gruppe sein. Die Karte liest die Mitglieder aus dem Attribut `entity_id` und ordnet jedem seinen Sensor *Zeitplan* zu. `schedule_entity` nimmt auch eine Liste.
+  - Der Dialog zeigt dann einen Plan für alle Mitglieder. Dafür bekommt `fritz-thermostat-card` die Option `linked: true` (mit `title`): Plan, Temperaturen, Zeitplan-Schalter, Urlaub und Abwesenheit gelten für alle Räume der Karte, und ein Hinweis zeigt, worin sie sich unterscheiden.
 - Die Karte wird wie die bestehende mit der Integration ausgeliefert und erscheint in der Kartenauswahl.
 - README (de/en), CHANGELOG, Version 0.5.0.
 
 Bewusst **nicht** in diesem Change:
 - **Keine eigene Klima-Entität und kein eigener Regler.** Ohne AVM-Integration gibt es keine Regler-Karte, dafür bleibt `fritz-thermostat-card`. Die Integration hängt weiter nicht von der AVM-Integration ab.
-- **Keine Änderung an `fritz-thermostat-card`** außer dem, was sie für den Dialog braucht. Ihre Anforderungen bleiben gleich.
+- **Keine Änderung an `fritz-thermostat-card`** außer dem, was sie für den Dialog braucht: den Getter `hasUnsavedChanges` und die Option `linked` für Gruppen. Ihre übrigen Anforderungen bleiben gleich.
+- **Keine eigene Gruppen-Logik:** Die Karte bildet keine Gruppen und gleicht keine Regler ab. Das übernimmt die Gruppe selbst, etwa *Climate Group Helper* mit Spiegelung der Solltemperatur.
 - **Kein Card-Feature** für die Kachel-Karte oder die eingebaute Thermostat-Karte. Die Feature-Zeile wurde zugunsten des Eck-Symbols verworfen.
 - **Keine Zusammenführung der Geräte:** AVM-Integration und diese Integration haben weiter je ein Gerät pro Thermostat.
 
@@ -40,7 +44,7 @@ Bewusst **nicht** in diesem Change:
 
 ### Modified Capabilities
 
-Keine. `thermostat-card` wird im Dialog unverändert mit genau einem Sensor *Zeitplan* verwendet. Das deckt ihre Anforderung „Konfiguration der Karte“ schon ab.
+- `thermostat-card`: neue Anforderungen zu verknüpften Räumen (Konfiguration, Anzeige, Schreiben; `linked: true`, `title`), damit der Dialog einer Gruppe einen Plan für alle Mitglieder bearbeitet. Ohne `linked` bleibt die Karte, wie sie ist.
 
 ## Impact
 

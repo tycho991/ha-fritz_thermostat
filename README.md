@@ -159,6 +159,20 @@ entities:                      # schedule sensors; leave out for all thermostats
 - **Holiday:** list of the planned periods with **Remove**, **Away now until …** (or **End
   absence** while a holiday runs) and a form to plan a holiday with start and end (date and full
   hour) and an optional temperature. Both can be applied to all rooms of the card.
+- **Linked rooms:** with `linked: true` the card treats all its rooms as one, for example the two
+  thermostats of one room. It shows the plan and values of the first room, under the title
+  `title` (default: the room names), and every change goes to all rooms: the plan, comfort and eco
+  temperature, the schedule switch, holidays and absence. If the rooms differ, a notice says in
+  what.
+
+```yaml
+type: custom:fritz-thermostat-card
+title: Bathroom
+linked: true
+entities:
+  - sensor.bathroom_left_schedule
+  - sensor.bathroom_right_schedule
+```
 
 The card follows the language of your user profile (German or English) and the time zone of
 Home Assistant, and works in light and dark themes and on phones.
@@ -187,11 +201,19 @@ name: Office                               # optional; other options go to the t
   same thermostat by its AIN (FRITZ!SmartHome uses the AIN as the unique ID of the climate entity),
   then by the same device name. If nothing or more than one sensor fits, the button is disabled and
   says so; set `schedule_entity` then.
+- **Groups:** `entity` can also be a climate group of FRITZ!SmartHome thermostats, for example
+  from [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). The card reads the
+  members from the attribute `entity_id` and finds the schedule of each one. The dialog then shows
+  one plan for all members (`linked: true`, see above): saving writes it to every member. If a
+  member has no schedule sensor, the button is disabled; `schedule_entity` also takes a list.
+  Keep the members' plans equal; a group that mirrors changes between its members otherwise sees
+  different switching times.
 - **Dialog:** close it with ✕, Escape or a tap next to it; on phones it fills the screen. Unsaved
   changes to the plan are kept while the page stays open, and the button shows a dot.
 - All keys except `entity` and `schedule_entity` (for example `name`, `show_current_as_primary`,
   `features`) are passed on to the thermostat card. Add the card in the dashboard editor
-  (**Add card → FRITZ!DECT Thermostat (dial)**); its visual editor offers the three fields.
+  (**Add card → FRITZ!DECT Thermostat (dial)**); its visual editor offers the three fields, with
+  the climate entities of FRITZ!SmartHome and groups of them.
 
 ### Action
 

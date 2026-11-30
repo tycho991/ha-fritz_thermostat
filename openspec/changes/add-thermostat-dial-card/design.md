@@ -152,6 +152,30 @@ Ohne `ha-form` fällt er auf zwei `<select>` und ein Textfeld zurück, wie beim 
   - Dann Karte, Symbol, Dialog, Escape, ✕, Klick auf den Hintergrund, Fokus, Entwurf behalten, gesperrtes Symbol, Editor, helles und dunkles Theme, 1280 und 360 Pixel.
 - **Echttest:** Nur das Speichern eines Plans aus dem Dialog schreibt auf die Box. Das läuft mit Freigabe für ein genanntes Thermostat, wie beim Test der Karte, und mit Sicherung und Rückspielen.
 
+### 8. Gruppen und verknüpfte Räume (ergänzt am 30.11.2026)
+
+**Anlass:** In einem Zimmer auf gravitino hängen zwei Regler. Der Nutzer hat sie mit *Climate Group Helper* (bjrnptrsn/climate_group_helper 1.21.0) zu einer Gruppe zusammengefasst, mit Spiegelung von Solltemperatur und HVAC-Modus. Die Gruppe trägt ihre Mitglieder im Attribut `entity_id` (`status.py`: `attrs[ATTR_ENTITY_ID] = group.climate_entity_ids`), wie die Gruppen von Home Assistant selbst.
+
+**Erkennen:** `groupMembers(attributes, own)` in `model.js` gibt die Klima-Entitäten aus `entity_id` zurück, ohne die Gruppe selbst. Eine Liste nur aus anderen Domänen zählt nicht als Gruppe.
+
+**Zuordnen:** `matchSchedules({ explicit, climates, candidates })` in `model.js` ruft für jedes Mitglied `matchSchedule` auf und gibt `{ entities, reason }` zurück, mit `reason` zusätzlich `group`. Eine Gruppe bekommt nur dann Sensoren, wenn jedes Mitglied genau einen hat. Würde nur ein Teil gespeichert, liefen die Pläne auseinander, und die Spiegelung der Gruppe würde zu den Schaltzeiten hin und her schreiben. `schedule_entity` darf eine Liste sein; der erste ungültige Eintrag kommt als `invalid` zurück und erscheint im Hinweis. Die `unique_id` fragt die Karte nur für Mitglieder der Plattform `fritzbox` ab.
+
+**Dialog:** Bei mehreren Sensoren bekommt `fritz-thermostat-card` die Konfiguration `{ entities, linked: true, title }`. `title` ist `name` der Karte oder sonst `friendly_name` der Gruppe. Das Element wird neu erzeugt, wenn sich diese Konfiguration ändert.
+
+**`linked` in `fritz-thermostat-card`:** Die Option gilt nur bei mehr als einem Raum.
+- Die Karte zeigt den ersten Raum, ohne Raumauswahl, und darunter „Gilt für …“.
+- Speichern schreibt an alle Räume.
+- Temperaturfelder tragen statt der Entität ihre Rolle (`data-role`). Die Ziele kommen aus `_targets(role)`, bei `linked` aus allen Räumen, sonst nur aus dem gezeigten.
+- Der Zeitplan-Chip nutzt bei `linked` `turn_on` bzw. `turn_off` statt `toggle`, damit unterschiedliche Räume danach gleich stehen.
+- Urlaub und Abwesenheit gelten immer für alle Räume. *Entfernen* geht nur an Räume, die einen Zeitraum mit demselben Beginn haben, weil `clear_holidays` mit `start` sonst einen Fehler wirft.
+- `_linkedDifferences()` vergleicht Plan, Schalter, Komfort und Eco mit dem ersten Raum, und der Hinweis nennt die Unterschiede. Die Karte zeichnet bei `linked` auch dann neu, wenn sich ein anderer Raum ändert.
+
+**Editor:** Die Auswahl der Klima-Entität nutzt `filter: { domain: "climate" }` mit `include_entities` aus den Klima-Entitäten der AVM-Integration und den Gruppen, die mindestens eine davon enthalten. Ein Filter auf die Integration allein würde Gruppen ausschließen. `schedule_entity` ist ein Mehrfach-Selektor; ein Eintrag bleibt in der Konfiguration eine Entitäts-ID, mehrere werden eine Liste. Der Rückfall ohne `ha-form` nutzt ein `<select multiple>`.
+
+*Alternative:* Fritzbox-Gruppen in dieser Integration als Gerät mit Klima-Entität unterstützen. Verworfen vom Nutzer. Das hätte die Entscheidung aus `hide-fritzbox-groups` und das Non-Goal „keine eigene Klima-Entität“ aufgehoben.
+
+*Alternative:* Pläne einzeln mit Raumauswahl im Dialog. Verworfen, weil dann ungleiche Pläne entstehen, die die Spiegelung der Gruppe stören.
+
 ## Risks / Trade-offs
 
 - **[`loadCardHelpers` ist nicht offiziell dokumentiert]** → Die Karte zeigt einen Hinweis, wenn die Funktion fehlt. Die Mindestversion 2025.3 hat sie, 2026.10 auch, beides wird in ha-dev geprüft.
@@ -160,6 +184,8 @@ Ohne `ha-form` fällt er auf zwei `<select>` und ein Textfeld zurück, wie beim 
 - **[Die Karte erscheint in der Kartenauswahl auch ohne AVM-Integration]** → Die Einträge in `window.customCards` sind statisch. Die Vorschau zeigt dann gleich den Hinweis mit dem Weg über `custom:fritz-thermostat-card`.
 - **[Der Titel der Thermostat-Karte wird bei langen Namen 10 Pixel früher abgeschnitten]** → hingenommen. Wer will, setzt `name`.
 - **[Die Dialog-Karte bekommt geschlossen kein `hass`]** → Beim Öffnen bekommt sie den aktuellen Stand und prüft dann, ob der Plan inzwischen außerhalb geändert wurde. Verloren geht nichts.
+- **[Gruppen-Integrationen ohne Attribut `entity_id`]** → Die Karte behandelt die Entität dann wie einen einzelnen Regler. Das Symbol ist gesperrt, und `schedule_entity` mit einer Liste hilft.
+- **[Mitglieder mit unterschiedlichen Plänen bei `linked`]** → Ein Hinweis nennt die Unterschiede. Speichern gleicht den Plan an, Temperaturen gleicht eine Änderung des Felds an.
 - **[Ein Klick auf `::backdrop` ist auf Touch-Geräten schwer von einem Klick auf den Rand zu unterscheiden]** → Der Inhalt füllt den Dialog ohne eigenen Rand. Klicks im Dialog treffen immer ein inneres Element.
 
 ## Migration Plan

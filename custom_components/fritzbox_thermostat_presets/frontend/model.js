@@ -355,3 +355,37 @@ export function matchSchedule({ explicit, climate, candidates }) {
   }
   return { entity: null, reason: "none" };
 }
+
+/**
+ * Members of a climate group: the climate entities in the attribute `entity_id`, which group
+ * entities of Home Assistant and of group helpers carry. Empty for a single thermostat.
+ */
+export function groupMembers(attributes, own) {
+  const ids = attributes?.entity_id;
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter((id) => typeof id === "string" && id.startsWith("climate.") && id !== own))];
+}
+
+/**
+ * Schedule sensors for a thermostat or a group of thermostats.
+ *
+ * explicit: `schedule_entity` as entity id, list of entity ids or empty; climates: one entry per
+ * thermostat as for matchSchedule (the members of a group, or the single climate entity).
+ * Returns {entities, reason} with reason explicit, ain, name, group, ambiguous, invalid or none;
+ * with invalid also {invalid: <first wrong entry>}. A group only gets sensors when every member has one.
+ */
+export function matchSchedules({ explicit, climates, candidates }) {
+  const list = candidates || [];
+  const wanted = (Array.isArray(explicit) ? explicit : [explicit]).filter(Boolean);
+  if (wanted.length) {
+    const invalid = wanted.find((id) => !list.some((candidate) => candidate.entityId === id));
+    return invalid ? { entities: [], reason: "invalid", invalid } : { entities: [...new Set(wanted)], reason: "explicit" };
+  }
+  const members = climates || [];
+  if (!members.length) return { entities: [], reason: "none" };
+  const results = members.map((climate) => matchSchedule({ explicit: "", climate, candidates: list }));
+  if (results.some((result) => !result.entity)) {
+    return { entities: [], reason: results.some((result) => result.reason === "ambiguous") ? "ambiguous" : "none" };
+  }
+  return { entities: [...new Set(results.map((result) => result.entity))], reason: members.length > 1 ? "group" : results[0].reason };
+}

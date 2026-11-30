@@ -91,9 +91,23 @@ Grundlage ist `main` ab 0.4.0 (mit dem Upstream-Merge aus PR #7).
   - Plan sichern, im Dialog einen Block verschieben und speichern.
   - In der Fritzbox nachlesen, ob der Plan stimmt, danach den alten Stand zurückspielen.
   - Prüfen: Das Ergebnis steht in `docs/fritzbox-timer-notes.md`. Der Stand nach dem Rückspielen entspricht der Sicherung.
-- [ ] 5.4 Nutzertest auf gravitino: Die AVM-Integration *FRITZ!SmartHome* ist dort seit dem 30.11.2026 eingerichtet.
+- [x] 5.4 Nutzertest auf gravitino: Die AVM-Integration *FRITZ!SmartHome* ist dort seit dem 30.11.2026 eingerichtet.
   - Den Stand des Branches bekommt gravitino nicht über den Marketplace, weil der nur Releases installiert. Claude kopiert ihn deshalb nur mit deiner Freigabe dorthin. Andernfalls testest du erst nach dem Release über den Marketplace.
   - Dann prüfst du die Karte auf dem Handy.
+  - Prüfen: Deine Rückmeldung steht als Notiz bei dieser Aufgabe.
+  - Notiz (30.11.2026): Claude hat den Stand des Branches (`de583c6`) mit Freigabe auf gravitino kopiert. Nutzer: „Funktioniert.“ Die Karte und der Dialog mit dem Wochenplan laufen auf dem Handy. Falsch waren nur die Raumnamen zweier Regler, weil die Räume getauscht wurden. Das löst der Nutzer, indem er die Regler physisch tauscht; an Karte und Integration ändert sich nichts.
+
+## 6. Gruppen (Design-Entscheidung 8, ergänzt am 30.11.2026)
+
+- [x] 6.1 `groupMembers` und `matchSchedules` in `model.js`.
+  - Prüfen: neue Fälle in `tests/frontend/model.test.mjs` (Mitglieder aus `entity_id` ohne Dubletten und ohne die Gruppe selbst; Gruppe mit Sensor für jedes Mitglied → `group`; ein Mitglied ohne Sensor → `none`; mehrdeutig → `ambiguous`; `schedule_entity` als ID, als Liste und mit ungültigem Eintrag → `invalid` mit dem Eintrag). Grün mit `node --test 'tests/frontend/*.test.mjs'`.
+- [x] 6.2 Option `linked` (und `title`) in `fritz-thermostat-card`: erster Raum ohne Auswahl, „Gilt für …“, Speichern, Temperaturen, Zeitplan-Chip, Urlaub und Abwesenheit für alle Räume, Hinweis bei Unterschieden.
+  - Prüfen: in ha-dev mit abgefangenen Aufrufen (nichts erreicht die Box): `set_schedule`, `number.set_value` und `switch.turn_off` gehen an beide Räume, keine Häkchen „für alle Räume“, Hinweis bei abweichender Komfort-Temperatur. Ohne `linked` bleiben Raumauswahl, „Auch speichern für“ und `switch.toggle`.
+- [x] 6.3 Regler-Karte: Gruppe erkennen, Sensoren aller Mitglieder zuordnen, `schedule_entity` als Liste, Dialog mit `linked`, Editor mit Gruppen und Mehrfachauswahl.
+  - Prüfen: in ha-dev mit einer gesetzten Test-Gruppe aus zwei Reglern eines Zimmers: Symbol frei, Dialog mit Titel der Gruppe; mit ungültigem Eintrag in der Liste gesperrt mit Hinweis; einzelner Regler unverändert (`ain`); der Editor bietet die Gruppe an. 360 Pixel hell und dunkel ohne waagrechtes Scrollen.
+- [x] 6.4 README (en/de), CHANGELOG.
+  - Prüfen: `pytest`, Node-Tests, ruff und `openspec validate --strict` sind grün.
+- [ ] 6.5 Nutzertest auf gravitino mit der Gruppe des Nutzers: Stand des Branches mit Freigabe kopieren, dann prüfst du auf dem Handy. Speichern aus dem Dialog schreibt auf beide Regler der Gruppe.
   - Prüfen: Deine Rückmeldung steht als Notiz bei dieser Aufgabe.
 
 ## Workflow follow-up

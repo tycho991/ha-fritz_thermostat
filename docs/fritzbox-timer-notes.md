@@ -209,6 +209,21 @@ dialog of the dial card and saved. The box then had comfort@540 and reduced@1140
 other days and `timerMode: weekly` unchanged; the dialog stayed open, no error. The backup was
 restored afterwards and matched (timer mode and weekly list). Duration 10 s.
 
+Groups, added on 2026-11-30: a climate state `climate.test_gruppe` was set in ha-dev through
+`POST /api/states` only, with the attribute `entity_id` listing two AVM climate entities. Every
+`call_service` message was intercepted in the browser before it reached Home Assistant; a
+subscription to `call_service` events confirmed that none arrived.
+
+| Check | Result |
+|---|---|
+| Matching | The group gets the schedule sensors of both members (`group`); a single member still `ain`; a list in `schedule_entity` with a sensor that does not exist gives the hint with that entry and a disabled button |
+| Dialog of the group | `fritz-thermostat-card` with both sensors, `linked: true` and the group's name as title; "Applies to …" under the title, no room select |
+| Writes in the linked card | `set_schedule`, `number.set_value` (comfort) and `switch.turn_off` each go to both members in one call; no "for all rooms" checkboxes in the holiday tab, holiday targets are both sensors |
+| Differences | With a different comfort value faked for one member, the notice names "Comfort" and the values of the first member are shown |
+| Without `linked` | Room select, "Also save for" and `switch.toggle` for the shown room as before; `linked` with one room behaves like a single room |
+| Editor | The climate picker offers the AVM climate entities and the group; `schedule_entity` is a multiple selector |
+| Phone | 360 px light and dark, the dialog fills the screen without horizontal scrolling |
+
 ## Sources
 
 - [FRITZ! Smart Home REST API, FRITZ!OS 8.20](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)

@@ -18,7 +18,7 @@ Ist die Integration eingerichtet, MUST die Karte unter dem Typ `custom:fritz-the
 - **THEN** erscheint die Karte unter den eigenen Karten neben der Karte „FRITZ!DECT Thermostat“
 
 ### Requirement: Konfiguration der Karte
-Die Karte MUST eine Klima-Entität im Schlüssel `entity` verlangen und ohne ihn eine Fehlermeldung der Konfiguration zeigen. Optional MUST sie einen Sensor *Zeitplan* dieser Integration im Schlüssel `schedule_entity` annehmen. Alle übrigen Schlüssel MUST sie unverändert an die eingebaute Thermostat-Karte weitergeben.
+Die Karte MUST eine Klima-Entität im Schlüssel `entity` verlangen und ohne ihn eine Fehlermeldung der Konfiguration zeigen. Optional MUST sie im Schlüssel `schedule_entity` einen Sensor *Zeitplan* dieser Integration oder eine Liste solcher Sensoren annehmen. Alle übrigen Schlüssel MUST sie unverändert an die eingebaute Thermostat-Karte weitergeben.
 
 #### Scenario: Minimale Konfiguration
 - **WHEN** die Karte mit `entity: climate.buero` konfiguriert ist
@@ -61,6 +61,24 @@ Die Karte MUST den Sensor *Zeitplan* in dieser Reihenfolge bestimmen:
 - **WHEN** `schedule_entity: sensor.bad_zeitplan` gesetzt ist und die AIN auf einen anderen Sensor passen würde
 - **THEN** öffnet das Symbol den Wochenplan von `sensor.bad_zeitplan`
 
+### Requirement: Gruppe von Thermostaten
+Trägt die Klima-Entität im Attribut `entity_id` eine Liste von Klima-Entitäten, MUST die Karte sie als Gruppe behandeln. Ohne `schedule_entity` MUST sie für jedes Mitglied den Sensor *Zeitplan* wie bei einem einzelnen Regler bestimmen. Nur wenn jedes Mitglied genau einen hat, MUST sie die Sensoren aller Mitglieder zuordnen. Sonst MUST das Symbol gesperrt sein und nennen, dass nicht für jeden Regler der Gruppe ein Wochenplan gefunden wurde.
+
+#### Scenario: Gruppe aus zwei Reglern
+- **WHEN** `entity: climate.bad` eine Gruppe mit den Klima-Entitäten der AVM-Integration für „Bad links“ und „Bad rechts“ ist
+- **THEN** ordnet die Karte die Sensoren *Zeitplan* beider Regler zu, und das Symbol öffnet den Dialog
+
+#### Scenario: Mitglied ohne Wochenplan
+- **WHEN** eines der Mitglieder keinen passenden Sensor *Zeitplan* hat
+- **THEN** ordnet die Karte keinen Sensor zu, und das Symbol ist gesperrt
+
+### Requirement: Mehrere Sensoren in schedule_entity
+Ist `schedule_entity` eine Liste, MUST die Karte genau diese Sensoren *Zeitplan* zuordnen, für eine Gruppe wie für einen einzelnen Regler. Ist ein Eintrag kein Sensor *Zeitplan* dieser Integration, MUST sie keinen Sensor zuordnen und den ersten falschen Eintrag im Hinweis nennen.
+
+#### Scenario: Liste in schedule_entity
+- **WHEN** `schedule_entity: [sensor.links_zeitplan, sensor.rechts_zeitplan]` gesetzt ist und einer der Einträge kein Sensor *Zeitplan* dieser Integration ist
+- **THEN** zeigt die Karte einen Hinweis mit diesem Eintrag, und das Symbol ist gesperrt
+
 ### Requirement: Keine unsichere Zuordnung
 Passen beim Gerätenamen mehrere Sensoren *Zeitplan*, MUST die Karte keinen zuordnen. Ist `schedule_entity` gesetzt, aber kein Sensor *Zeitplan* dieser Integration, MUST sie einen Hinweis zeigen, der den Eintrag nennt, und keinen anderen Sensor zuordnen.
 
@@ -84,7 +102,7 @@ Die Karte MUST oben links über der Thermostat-Karte ein kleines Kalender-Symbol
 - **THEN** zeigt die Karte die Thermostat-Karte normal, das Symbol ist gesperrt, und seine Beschriftung nennt `schedule_entity`
 
 ### Requirement: Dialog mit dem Wochenplan
-Der Dialog MUST die Karte `fritz-thermostat-card` mit genau dem zugeordneten Sensor *Zeitplan* zeigen, mit Wochenraster, Temperaturen und Urlaub und demselben Verhalten wie im Dashboard. Er MUST sich über eine Schaltfläche ✕, die Escape-Taste und einen Tipp neben den Dialog schließen lassen. Solange er offen ist, MUST er über dem Dashboard liegen und den Fokus halten. Beim Schließen MUST der Fokus auf das Symbol zurückkehren.
+Der Dialog MUST die Karte `fritz-thermostat-card` mit genau den zugeordneten Sensoren *Zeitplan* zeigen, mit Wochenraster, Temperaturen und Urlaub und demselben Verhalten wie im Dashboard. Er MUST sich über eine Schaltfläche ✕, die Escape-Taste und einen Tipp neben den Dialog schließen lassen. Solange er offen ist, MUST er über dem Dashboard liegen und den Fokus halten. Beim Schließen MUST der Fokus auf das Symbol zurückkehren.
 
 #### Scenario: Plan im Dialog speichern
 - **WHEN** im Dialog ein Block verschoben und *Speichern* gewählt wird
@@ -93,6 +111,13 @@ Der Dialog MUST die Karte `fritz-thermostat-card` mit genau dem zugeordneten Sen
 #### Scenario: Schließen mit Escape
 - **WHEN** der Dialog offen ist und Escape gedrückt wird
 - **THEN** schließt sich der Dialog, und der Fokus liegt auf dem Kalender-Symbol
+
+### Requirement: Dialog einer Gruppe
+Sind mehrere Sensoren *Zeitplan* zugeordnet, MUST der Dialog sie mit `linked: true` zeigen, sodass jede Änderung für alle gilt. Als `title` MUST er den Namen der Karte zeigen, sonst den Namen der Klima-Entität.
+
+#### Scenario: Plan einer Gruppe speichern
+- **WHEN** im Dialog einer Gruppe aus zwei Reglern ein Block verschoben und *Speichern* gewählt wird
+- **THEN** schreibt ein Aufruf von `set_schedule` den Plan auf die Sensoren *Zeitplan* beider Regler
 
 ### Requirement: Ungespeicherte Änderungen im Dialog
 Schließt der Nutzer den Dialog mit ungespeicherten Änderungen am Wochenplan, MUST die Karte diese Änderungen behalten, solange die Seite geöffnet bleibt. Beim nächsten Öffnen MUST der Dialog sie mit der Leiste zum Speichern und Verwerfen zeigen. Das Symbol MUST in dieser Zeit erkennbar markieren, dass ungespeicherte Änderungen vorliegen.
@@ -103,8 +128,8 @@ Schließt der Nutzer den Dialog mit ungespeicherten Änderungen am Wochenplan, M
 
 ### Requirement: Visueller Editor
 Die Karte MUST einen visuellen Editor haben mit:
-- einer Auswahl der Klima-Entität, die Klima-Entitäten der AVM-Integration anbietet;
-- einer optionalen Auswahl des Sensors *Zeitplan*, die nur Sensoren *Zeitplan* dieser Integration anbietet;
+- einer Auswahl der Klima-Entität, die Klima-Entitäten der AVM-Integration und Gruppen mit mindestens einer davon anbietet;
+- einer optionalen Auswahl eines oder mehrerer Sensoren *Zeitplan*, die nur Sensoren *Zeitplan* dieser Integration anbietet;
 - einem optionalen Namen.
 
 Leere optionale Felder MUST er aus der Konfiguration entfernen.

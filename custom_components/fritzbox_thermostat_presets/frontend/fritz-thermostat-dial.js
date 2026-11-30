@@ -15,14 +15,15 @@ const TEXTS = {
     schedule: "Wochenplan",
     unsaved: "ungespeicherte Änderungen",
     needSchedule: "Kein Wochenplan gefunden – setze schedule_entity in der Karte",
+    needScheduleGroup: "Nicht für jeden Regler der Gruppe einen Wochenplan gefunden – setze schedule_entity in der Karte",
     invalidSchedule: "„{entity}“ ist kein Sensor Zeitplan dieser Integration.",
     missingEntity: "Die Klima-Entität {entity} gibt es nicht.",
     noAvm:
       "Diese Karte zeigt die Klima-Entität der AVM-Integration FRITZ!SmartHome. Ohne sie nutze die Karte custom:fritz-thermostat-card.",
     noHelpers: "Die Thermostat-Karte von Home Assistant ist nicht verfügbar (loadCardHelpers fehlt).",
     close: "Schließen",
-    entity: "Thermostat (Klima-Entität der AVM-Integration)",
-    schedule_entity: "Sensor Zeitplan (optional)",
+    entity: "Thermostat (Klima-Entität der AVM-Integration oder eine Gruppe daraus)",
+    schedule_entity: "Sensoren Zeitplan (optional)",
     name: "Name (optional)",
     none: "–",
   },
@@ -30,14 +31,15 @@ const TEXTS = {
     schedule: "Weekly schedule",
     unsaved: "unsaved changes",
     needSchedule: "No weekly schedule found – set schedule_entity in the card",
+    needScheduleGroup: "No weekly schedule found for every thermostat of the group – set schedule_entity in the card",
     invalidSchedule: "\"{entity}\" is not a schedule sensor of this integration.",
     missingEntity: "The climate entity {entity} does not exist.",
     noAvm:
       "This card shows the climate entity of the AVM integration FRITZ!SmartHome. Without it, use the card custom:fritz-thermostat-card.",
     noHelpers: "Home Assistant's thermostat card is not available (loadCardHelpers is missing).",
     close: "Close",
-    entity: "Thermostat (climate entity of the AVM integration)",
-    schedule_entity: "Schedule sensor (optional)",
+    entity: "Thermostat (climate entity of the AVM integration or a group of them)",
+    schedule_entity: "Schedule sensors (optional)",
     name: "Name (optional)",
     none: "–",
   },
@@ -149,6 +151,21 @@ function avmClimates(hass) {
     .sort();
 }
 
+/** Climate entities for the editor: those of the AVM integration and groups with one of them. */
+function dialClimates(hass) {
+  const avm = avmClimates(hass);
+  const groups = Object.keys(hass?.states || {})
+    .filter((id) => id.startsWith("climate.") && !avm.includes(id))
+    .filter((id) => model.groupMembers(hass.states[id].attributes, id).some((member) => avm.includes(member)))
+    .sort();
+  return [...avm, ...groups];
+}
+
+/** schedule_entity as list, whether given as entity id or list. */
+function scheduleList(value) {
+  return (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string" && id);
+}
+
 // unique_id of registry entries, kept for the page (config/entity_registry/get needs no admin)
 const uniqueIds = new Map();
 
@@ -192,7 +209,7 @@ class FritzThermostatDial extends HTMLElement {
     this._hint = root.querySelector(".hint");
     this._dialog = root.querySelector("dialog");
     this._body = root.querySelector(".body");
-    this._match = { entity: null, reason: "none" };
+    this._match = { entities: [], reason: "none" };
     this._unsaved = false;
     this._button.addEventListener("click", () => this._open());
     root.querySelector(".close").addEventListener("click", () => this._dialog.close());
@@ -214,8 +231,9 @@ class FritzThermostatDial extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (typeof config.entity !== "string") throw new Error("entity (a climate entity of FRITZ!SmartHome) is required");
-    if (config.schedule_entity !== undefined && typeof config.schedule_entity !== "string") {
-      throw new Error("schedule_entity must be an entity id");
+    const schedule = config.schedule_entity;
+    if (schedule !== undefined && typeof schedule !== "string" && !(Array.isArray(schedule) && schedule.every((id) => typeof id === "string"))) {
+      throw new Error("schedule_entity must be an entity id or a list of them");
     }
     this._config = config;
     const passthrough = Object.fromEntries(Object.entries(config).filter(([key]) => !OWN_KEYS.includes(key)));
@@ -330,47 +348,60 @@ class FritzThermostatDial extends HTMLElement {
     this._host.replaceChildren();
   }
 
-  /** Find the schedule sensor; the AIN needs the unique_id, so this may finish later. */
+  /**
+   * Find the schedule sensors: one for a thermostat, one per member for a group (attribute
+   * entity_id). The AIN needs the unique_id, so this may finish later.
+   */
   async _resolveSchedule() {
     const hass = this._hass;
     const entity = this._config.entity;
-    const explicit = this._config.schedule_entity || "";
+    const explicit = scheduleList(this._config.schedule_entity);
     const sensors = scheduleSensors(hass);
-    const entry = hass.entities?.[entity];
-    const climateName = model.deviceName(entry?.device_id ? hass.devices?.[entry.device_id] : null);
-    const key = JSON.stringify([entity, explicit, entry?.platform, climateName, sensors]);
+    const members = model.groupMembers(hass.states[entity]?.attributes, entity);
+    this._group = members.length > 0;
+    const climates = (this._group ? members : [entity]).map((id) => {
+      const entry = hass.entities?.[id];
+      return { id, platform: entry?.platform, deviceName: model.deviceName(entry?.device_id ? hass.devices?.[entry.device_id] : null) };
+    });
+    const key = JSON.stringify([entity, explicit, climates, sensors]);
     if (key === this._matchKey) return;
     this._matchKey = key;
 
-    const climate = { platform: entry?.platform, deviceName: climateName, uniqueId: null };
     let candidates = sensors.map((sensor) => ({ ...sensor, uniqueId: null }));
-    if (!explicit && entry?.platform === AVM_PLATFORM) {
+    let uniqueIdsOf = climates.map(() => null);
+    const avm = climates.filter((climate) => climate.platform === AVM_PLATFORM);
+    if (!explicit.length && avm.length) {
       this._pending = true;
       this._renderButton();
-      const [climateId, ...sensorIds] = await Promise.all([
-        uniqueIdOf(hass, entity),
-        ...sensors.map((sensor) => uniqueIdOf(hass, sensor.entityId)),
+      const [climateIds, sensorIds] = await Promise.all([
+        Promise.all(climates.map((climate) => (climate.platform === AVM_PLATFORM ? uniqueIdOf(hass, climate.id) : null))),
+        Promise.all(sensors.map((sensor) => uniqueIdOf(hass, sensor.entityId))),
       ]);
       if (key !== this._matchKey) return; // something changed meanwhile
-      climate.uniqueId = climateId;
+      uniqueIdsOf = climateIds;
       candidates = sensors.map((sensor, index) => ({ ...sensor, uniqueId: sensorIds[index] }));
     }
     this._pending = false;
-    this._match = model.matchSchedule({ explicit, climate, candidates });
+    this._match = model.matchSchedules({
+      explicit,
+      climates: climates.map((climate, index) => ({ platform: climate.platform, deviceName: climate.deviceName, uniqueId: uniqueIdsOf[index] })),
+      candidates,
+    });
     this._renderButton();
   }
 
   _renderButton() {
     const match = this._match;
-    const ready = !this._pending && !!match.entity;
+    const ready = !this._pending && match.entities.length > 0;
     this._button.disabled = !ready;
-    let label = ready ? this._t("schedule") : this._pending ? this._t("schedule") : this._t("needSchedule");
+    const missing = this._group ? this._t("needScheduleGroup") : this._t("needSchedule");
+    let label = ready || this._pending ? this._t("schedule") : missing;
     if (ready && this._unsaved) label += ` – ${this._t("unsaved")}`;
     this._button.setAttribute("aria-label", label);
     this._button.title = label;
     this._dot.hidden = !(ready && this._unsaved);
     const invalid = !this._pending && match.reason === "invalid" && !this._button.hidden;
-    const hint = invalid ? this._t("invalidSchedule", { entity: this._config.schedule_entity }) : "";
+    const hint = invalid ? this._t("invalidSchedule", { entity: match.invalid }) : "";
     this._hint.textContent = hint;
     this._hint.hidden = !hint;
   }
@@ -378,13 +409,21 @@ class FritzThermostatDial extends HTMLElement {
   // --- Dialog -----------------------------------------------------------------------------------
 
   async _open() {
-    const sensor = this._match.entity;
-    if (!sensor || this._dialog.open) return;
+    const sensors = this._match.entities;
+    if (!sensors.length || this._dialog.open) return;
     if (!customElements.get(SCHEDULE_CARD)) await customElements.whenDefined(SCHEDULE_CARD);
-    if (!this._editor || this._editorSensor !== sensor) {
+    // Several sensors (a group): one plan and one set of values for all of them
+    const config = { entities: [...sensors] };
+    if (sensors.length > 1) {
+      config.linked = true;
+      const title = this._config.name || this._hass.states[this._config.entity]?.attributes?.friendly_name;
+      if (title) config.title = String(title);
+    }
+    const editorKey = JSON.stringify(config);
+    if (!this._editor || this._editorKey !== editorKey) {
       this._editor = document.createElement(SCHEDULE_CARD);
-      this._editor.setConfig({ entities: [sensor] });
-      this._editorSensor = sensor;
+      this._editor.setConfig(config);
+      this._editorKey = editorKey;
       this._body.replaceChildren(this._editor);
     }
     this.shadowRoot.getElementById("title").textContent = this._t("schedule");
@@ -429,6 +468,9 @@ class FritzThermostatDialEditor extends HTMLElement {
 
   _changed(values) {
     const config = { ...this._config, ...values };
+    // One sensor stays an entity id, several become a list
+    const schedule = scheduleList(config.schedule_entity);
+    config.schedule_entity = schedule.length > 1 ? schedule : schedule[0];
     for (const key of ["schedule_entity", "name"]) {
       if (!config[key]) delete config[key];
     }
@@ -438,7 +480,7 @@ class FritzThermostatDialEditor extends HTMLElement {
   }
 
   _data() {
-    return { entity: this._config.entity || "", schedule_entity: this._config.schedule_entity || "", name: this._config.name || "" };
+    return { entity: this._config.entity || "", schedule_entity: scheduleList(this._config.schedule_entity), name: this._config.name || "" };
   }
 
   async _render() {
@@ -460,8 +502,8 @@ class FritzThermostatDialEditor extends HTMLElement {
       const form = document.createElement("ha-form");
       form.hass = this._hass;
       form.schema = [
-        { name: "entity", required: true, selector: { entity: { filter: { domain: "climate", integration: AVM_PLATFORM } } } },
-        { name: "schedule_entity", selector: { entity: { filter: { domain: "sensor", integration: DOMAIN } } } },
+        { name: "entity", required: true, selector: { entity: { filter: { domain: "climate" }, include_entities: dialClimates(this._hass) } } },
+        { name: "schedule_entity", selector: { entity: { multiple: true, filter: { domain: "sensor", integration: DOMAIN } } } },
         { name: "name", selector: { text: {} } },
       ];
       form.data = this._data();
@@ -478,19 +520,22 @@ class FritzThermostatDialEditor extends HTMLElement {
     const hass = this._hass;
     const data = this._data();
     const option = (id, selected) =>
-      `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(id ? hass.states[id]?.attributes?.friendly_name || id : this._t("none"))}</option>`;
-    const climates = avmClimates(hass);
+      `<option value="${esc(id)}" ${[].concat(selected).includes(id) ? "selected" : ""}>${esc(id ? hass.states[id]?.attributes?.friendly_name || id : this._t("none"))}</option>`;
+    const climates = dialClimates(hass);
     if (data.entity && !climates.includes(data.entity)) climates.unshift(data.entity);
-    const sensors = ["", ...scheduleSensors(hass).map((sensor) => sensor.entityId).sort()];
+    const sensors = scheduleSensors(hass).map((sensor) => sensor.entityId).sort();
+    data.schedule_entity.forEach((id) => sensors.includes(id) || sensors.unshift(id));
     const row = "display:flex;flex-direction:column;gap:4px;margin-bottom:12px";
     this.shadowRoot.innerHTML = `
       <div style="color:var(--primary-text-color)">
         <label style="${row}">${esc(this._t("entity"))}<select name="entity">${["", ...climates].map((id) => option(id, data.entity)).join("")}</select></label>
-        <label style="${row}">${esc(this._t("schedule_entity"))}<select name="schedule_entity">${sensors.map((id) => option(id, data.schedule_entity)).join("")}</select></label>
+        <label style="${row}">${esc(this._t("schedule_entity"))}<select name="schedule_entity" multiple size="${Math.min(Math.max(sensors.length, 2), 6)}">${sensors.map((id) => option(id, data.schedule_entity)).join("")}</select></label>
         <label style="${row}">${esc(this._t("name"))}<input name="name" value="${esc(data.name)}"></label>
       </div>`;
     this.shadowRoot.querySelectorAll("select, input").forEach((field) =>
-      field.addEventListener("change", () => this._changed({ [field.name]: field.value })),
+      field.addEventListener("change", () =>
+        this._changed({ [field.name]: field.multiple ? [...field.selectedOptions].map((item) => item.value) : field.value }),
+      ),
     );
   }
 }

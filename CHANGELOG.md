@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-30
+
+### Fixed
+
+- Device names no longer keep the spaces before or after the name that the Fritzbox stores when they
+  were typed in its UI. A blank name falls back to the UID. Entity IDs do not change.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

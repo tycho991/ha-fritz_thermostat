@@ -70,6 +70,20 @@ def test_groups_are_no_thermostats() -> None:
     assert groups_from_units(units) == {"grp000000-0000001": "Living room group", "grp000000-0000002": "Kitchen"}
 
 
+def test_unit_names_are_stripped() -> None:
+    """The Fritzbox keeps spaces typed in its UI; HA shows them as part of the device name."""
+    padded = {**THERMOSTAT, "name": "  Living room "}
+    blank = {**THERMOSTAT, "UID": "12345 0000002-1", "name": "   "}
+    group = {**GROUP, "name": " Living room group"}
+
+    thermostats = thermostats_from_units([padded, blank, group])
+    assert thermostats[UID] == {**THERMOSTAT, "name": "Living room"}
+    assert "name" not in thermostats["12345 0000002-1"]
+    assert groups_from_units([padded, group]) == {"grp000000-0000001": "Living room group"}
+    # The response of the box is not changed
+    assert padded["name"] == "  Living room "
+
+
 async def test_get_thermostats_leaves_out_groups(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     _logged_in(aioclient_mock)
     aioclient_mock.get("http://fritz.box/api/v0/smarthome/overview/units", json=[THERMOSTAT, GROUP, SOCKET])

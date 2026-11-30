@@ -126,6 +126,8 @@ entities:
 
 ### Thermostat-Karte
 
+> 📖 **[Anleitung mit Bildern](docs/cards.de.md)**: beide Karten, Nutzung mit FRITZ!SmartHome und Gruppen von Reglern.
+
 Die Integration bringt eine eigene Dashboard-Karte mit. Sie zeigt Wochenplan, Temperaturen und
 Urlaub jeweils eines Raums und schreibt über die Aktionen und Entitäten der Integration. Ein
 Ressourcen-Eintrag oder ein eigener Download im Marketplace oder in HACS ist nicht nötig: Nach der Installation und einem
@@ -176,6 +178,8 @@ Die Karte folgt der Sprache deines Benutzerprofils (Deutsch oder Englisch) und d
 Home Assistant und funktioniert im hellen und dunklen Theme und auf dem Handy.
 
 ### Thermostat-Karte mit Regler
+
+> 📖 **[Anleitung mit Bildern](docs/cards.de.md)**: beide Karten, Nutzung mit FRITZ!SmartHome und Gruppen von Reglern.
 
 Wer zusätzlich die AVM-Integration **FRITZ!SmartHome** (`fritzbox`, Teil von Home Assistant)
 nutzt, bekommt eine zweite Karte, die deren runde Thermostat-Karte mit dem Wochenplan verbindet. Sie

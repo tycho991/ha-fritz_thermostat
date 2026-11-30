@@ -183,6 +183,32 @@ No error was shown in the card. Error messages of rejected actions were checked 
 a check that does not reach the box (`set_holiday` with the end before the start): the card shows
 the translated text of the integration in German and English and keeps the form input.
 
+### Check of the thermostat dial card (ha-dev, HA 2026.10.2, change `add-thermostat-dial-card`)
+
+On 2026-11-30 with headless Chrome (Playwright). The AVM integration FRITZ!SmartHome (`fritzbox`)
+was added to ha-dev through its config flow; it only reads the box. Nothing was written to the box.
+
+| Check | Result |
+|---|---|
+| `unique_id` of the AVM climate entity vs. our schedule sensor | The climate `unique_id` is the AIN in the same form as our UID (with the space), the sensor has `<UID>_schedule`; the same on the production instance |
+| Without the AVM integration | Card picker preview (stub `entity: ""`) and `entity: climate.<missing>` show the notice with FRITZ!SmartHome and `custom:fritz-thermostat-card`, no thermostat card, no button; light/dark, de/en |
+| AVM entry added while the page is open | The notice turns into the thermostat card with the button, without a reload |
+| Embedded card vs. `type: thermostat` with `name` and `show_current_as_primary` | Same title, same primary value, same size (410 × 386 px); ⋮ opens the more-info dialog of the climate entity |
+| Missing `entity` / missing `loadCardHelpers` | Configuration error of Lovelace / notice instead of an empty area |
+| Matching | Without `schedule_entity` by AIN; explicit `schedule_entity` wins; a sensor that is not a schedule sensor gives a hint and a disabled button; a failing `config/entity_registry/get` falls back to the device name |
+| Button | No overlap with ⋮, the title text or the dial at 1280 and 360 px, light and dark; Tab reaches it, Enter opens the dialog |
+| Dialog | Closes with ✕, Escape and a click on the backdrop, focus back on the button; full screen at 360 px without horizontal scrolling; no service call while opening and closing |
+| Unsaved changes | A moved block survives closing and reopening, the button shows a dot and "unsaved changes"; *Discard* removes both; no `set_schedule` |
+| Editor | Real edit dialog: climate picker filtered to the AVM integration, clearing `schedule_entity` removes the key from the YAML; the card picker suggests an AVM climate entity; the fallback without `ha-form` shows the three fields |
+| Overall | Light/dark × 1280/360 px × de/en: labels and dialog in the language of the user, no overlap, no horizontal scrolling |
+| HVAC mode "off" | No thermostat was off; with the state set to `off` in the browser only, the card shows "Aus" and the button stays free and enabled |
+
+Real test on 2026-11-30 with one FRITZ!DECT 301 (UID ending in 742), approved for this thermostat:
+the timer was backed up, the Monday block 08:00–18:00 was dragged one hour to the right in the
+dialog of the dial card and saved. The box then had comfort@540 and reduced@1140 on Monday, the
+other days and `timerMode: weekly` unchanged; the dialog stayed open, no error. The backup was
+restored afterwards and matched (timer mode and weekly list). Duration 10 s.
+
 ## Sources
 
 - [FRITZ! Smart Home REST API, FRITZ!OS 8.20](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)

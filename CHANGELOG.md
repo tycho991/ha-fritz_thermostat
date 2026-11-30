@@ -5,6 +5,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- Thermostat dial card `custom:fritz-thermostat-dial`, shipped and loaded like the thermostat card.
+  It shows Home Assistant's own thermostat card for a climate entity of the AVM integration
+  FRITZ!SmartHome, with a small calendar button in the upper left corner that opens the weekly
+  schedule, temperatures and holidays of the same thermostat in a dialog.
+- The dial card finds the schedule sensor by the AIN of the climate entity, then by the device name;
+  `schedule_entity` sets it explicitly. Unsaved changes in the dialog are kept until the page is
+  closed and marked on the button.
+- Without FRITZ!SmartHome the dial card shows a notice that points to `custom:fritz-thermostat-card`;
+  the integration itself does not need FRITZ!SmartHome.
+- Visual editor for the dial card (climate entity, schedule sensor, name).
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

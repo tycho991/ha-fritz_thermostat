@@ -402,6 +402,11 @@ class FritzThermostatCard extends HTMLElement {
     return this._hass;
   }
 
+  /** True while a room has an unsaved draft of its plan (read by the dial card's dialog). */
+  get hasUnsavedChanges() {
+    return this._drafts.size > 0;
+  }
+
   getCardSize() {
     return 9;
   }

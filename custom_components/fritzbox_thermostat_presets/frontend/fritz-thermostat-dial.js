@@ -1,0 +1,525 @@
+// Thermostat dial card: Home Assistant's own thermostat card for a climate entity of the AVM
+// integration FRITZ!SmartHome, with a small calendar button that opens the weekly schedule
+// editor (fritz-thermostat-card) of the same thermostat in a dialog.
+import * as model from "./model.js";
+
+const DOMAIN = "fritzbox_thermostat_presets";
+const AVM_PLATFORM = "fritzbox";
+const CARD_TYPE = "fritz-thermostat-dial";
+const EDITOR_TYPE = "fritz-thermostat-dial-editor";
+const SCHEDULE_CARD = "fritz-thermostat-card";
+const OWN_KEYS = ["type", "schedule_entity"];
+
+const TEXTS = {
+  de: {
+    schedule: "Wochenplan",
+    unsaved: "ungespeicherte Änderungen",
+    needSchedule: "Kein Wochenplan gefunden – setze schedule_entity in der Karte",
+    invalidSchedule: "„{entity}“ ist kein Sensor Zeitplan dieser Integration.",
+    missingEntity: "Die Klima-Entität {entity} gibt es nicht.",
+    noAvm:
+      "Diese Karte zeigt die Klima-Entität der AVM-Integration FRITZ!SmartHome. Ohne sie nutze die Karte custom:fritz-thermostat-card.",
+    noHelpers: "Die Thermostat-Karte von Home Assistant ist nicht verfügbar (loadCardHelpers fehlt).",
+    close: "Schließen",
+    entity: "Thermostat (Klima-Entität der AVM-Integration)",
+    schedule_entity: "Sensor Zeitplan (optional)",
+    name: "Name (optional)",
+    none: "–",
+  },
+  en: {
+    schedule: "Weekly schedule",
+    unsaved: "unsaved changes",
+    needSchedule: "No weekly schedule found – set schedule_entity in the card",
+    invalidSchedule: "\"{entity}\" is not a schedule sensor of this integration.",
+    missingEntity: "The climate entity {entity} does not exist.",
+    noAvm:
+      "This card shows the climate entity of the AVM integration FRITZ!SmartHome. Without it, use the card custom:fritz-thermostat-card.",
+    noHelpers: "Home Assistant's thermostat card is not available (loadCardHelpers is missing).",
+    close: "Close",
+    entity: "Thermostat (climate entity of the AVM integration)",
+    schedule_entity: "Schedule sensor (optional)",
+    name: "Name (optional)",
+    none: "–",
+  },
+};
+
+// mdi calendar-clock, close, information-outline
+const ICON_SCHEDULE =
+  "M15,13H16.5V15.82L18.94,17.23L18.19,18.53L15,16.69V13M19,8H5V19H9.67C9.24,18.09 9,17.07 9,16A7,7 0 0,1 16,9C17.07,9 18.09,9.24 19,9.67V8M5,21C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3H6V1H8V3H16V1H18V3H19A2,2 0 0,1 21,5V11.1C22.24,12.36 23,14.09 23,16A7,7 0 0,1 16,23C14.09,23 12.36,22.24 11.1,21H5M16,11.15A4.85,4.85 0 0,0 11.15,16C11.15,18.68 13.32,20.85 16,20.85A4.85,4.85 0 0,0 20.85,16C20.85,13.32 18.68,11.15 16,11.15Z";
+const ICON_CLOSE =
+  "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z";
+const ICON_INFO =
+  "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z";
+
+const STYLE = `
+  :host { display: block; position: relative; }
+  [hidden] { display: none !important; }
+  .schedule {
+    position: absolute; top: 0; inset-inline-start: 0; z-index: 1;
+    width: 40px; height: 40px; padding: 0; margin: 4px;
+    display: grid; place-items: center;
+    border: none; border-radius: 50%; background: none; cursor: pointer;
+    color: var(--secondary-text-color);
+  }
+  .schedule:hover:not(:disabled) { background: var(--secondary-background-color, rgba(127, 127, 127, 0.12)); }
+  .schedule:focus-visible, .close:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .schedule:disabled { opacity: 0.38; cursor: default; }
+  .schedule svg, .close svg, .notice svg { width: 20px; height: 20px; fill: currentColor; }
+  .schedule .dot {
+    position: absolute; top: 7px; inset-inline-end: 7px; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--primary-color); box-shadow: 0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff));
+  }
+  .hint { margin: 6px 4px 0; font-size: 0.85em; color: var(--secondary-text-color); }
+  .notice {
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+    color: var(--primary-text-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+    box-shadow: var(--ha-card-box-shadow, none);
+    padding: 16px; display: flex; gap: 12px; align-items: flex-start; line-height: 1.45;
+  }
+  .notice svg { flex: none; color: var(--warning-color, #ffa600); margin-top: 1px; }
+  .notice p { margin: 0 0 4px; }
+  .notice code { font-family: var(--code-font-family, monospace); font-size: 0.95em; }
+  dialog {
+    width: min(720px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px);
+    padding: 0; border: none; border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--card-background-color, var(--ha-card-background, #fff)); color: var(--primary-text-color);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); overflow: hidden;
+  }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 20px; }
+  .head h2 { flex: 1; margin: 0; font-size: 1.15em; font-weight: 500; }
+  .close {
+    width: 40px; height: 40px; padding: 0; display: grid; place-items: center; flex: none;
+    border: none; border-radius: 50%; background: none; color: var(--secondary-text-color); cursor: pointer;
+  }
+  .close:hover { background: var(--secondary-background-color, rgba(127, 127, 127, 0.12)); }
+  .body { overflow: auto; overscroll-behavior: contain; }
+  .body > * {
+    --ha-card-border-width: 0;
+    --ha-card-box-shadow: none;
+    --ha-card-background: transparent;
+  }
+  @media (max-width: 600px) {
+    dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; margin: 0; }
+  }
+`;
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function fill(text, values = {}) {
+  return String(text).replace(/\{(\w+)\}/g, (match, key) => (key in values ? values[key] : match));
+}
+
+function icon(path) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}"></path></svg>`;
+}
+
+function languageOf(hass) {
+  return (hass?.locale?.language || hass?.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
+}
+
+function texts(hass) {
+  return TEXTS[languageOf(hass)] || TEXTS.en;
+}
+
+/** Schedule sensors of this integration with their device names. */
+function scheduleSensors(hass) {
+  return Object.values(hass?.entities || {})
+    .filter((entry) => entry.platform === DOMAIN && entry.translation_key === "schedule")
+    .map((entry) => ({
+      entityId: entry.entity_id,
+      deviceName: model.deviceName(entry.device_id ? hass.devices?.[entry.device_id] : null),
+    }));
+}
+
+function avmClimates(hass) {
+  return Object.values(hass?.entities || {})
+    .filter((entry) => entry.platform === AVM_PLATFORM && entry.entity_id.startsWith("climate.") && entry.entity_id in hass.states)
+    .map((entry) => entry.entity_id)
+    .sort();
+}
+
+// unique_id of registry entries, kept for the page (config/entity_registry/get needs no admin)
+const uniqueIds = new Map();
+
+function uniqueIdOf(hass, entityId) {
+  if (!uniqueIds.has(entityId)) {
+    uniqueIds.set(
+      entityId,
+      hass
+        .callWS({ type: "config/entity_registry/get", entity_id: entityId })
+        .then((entry) => entry?.unique_id ?? null)
+        .catch(() => {
+          uniqueIds.delete(entityId); // try again later, the name still matches meanwhile
+          return null;
+        }),
+    );
+  }
+  return uniqueIds.get(entityId);
+}
+
+// --- Card -----------------------------------------------------------------------------------------
+
+class FritzThermostatDial extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `
+      <style>${STYLE}</style>
+      <div class="host"></div>
+      <div class="notice" hidden></div>
+      <button class="schedule" type="button" hidden>${icon(ICON_SCHEDULE)}<span class="dot" hidden></span></button>
+      <div class="hint" hidden></div>
+      <dialog aria-labelledby="title">
+        <div class="head"><h2 id="title"></h2><button class="close" type="button">${icon(ICON_CLOSE)}</button></div>
+        <div class="body"></div>
+      </dialog>`;
+    const root = this.shadowRoot;
+    this._host = root.querySelector(".host");
+    this._notice = root.querySelector(".notice");
+    this._button = root.querySelector(".schedule");
+    this._dot = root.querySelector(".dot");
+    this._hint = root.querySelector(".hint");
+    this._dialog = root.querySelector("dialog");
+    this._body = root.querySelector(".body");
+    this._match = { entity: null, reason: "none" };
+    this._unsaved = false;
+    this._button.addEventListener("click", () => this._open());
+    root.querySelector(".close").addEventListener("click", () => this._dialog.close());
+    // A click on the backdrop arrives at the dialog element itself, clicks on the content do not
+    this._dialog.addEventListener("click", (event) => {
+      if (event.target === this._dialog) this._dialog.close();
+    });
+    this._dialog.addEventListener("close", () => this._closed());
+  }
+
+  static getConfigElement() {
+    return document.createElement(EDITOR_TYPE);
+  }
+
+  static getStubConfig(hass) {
+    return { entity: avmClimates(hass)[0] || "" };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config !== "object") throw new Error("Invalid configuration");
+    if (typeof config.entity !== "string") throw new Error("entity (a climate entity of FRITZ!SmartHome) is required");
+    if (config.schedule_entity !== undefined && typeof config.schedule_entity !== "string") {
+      throw new Error("schedule_entity must be an entity id");
+    }
+    this._config = config;
+    const passthrough = Object.fromEntries(Object.entries(config).filter(([key]) => !OWN_KEYS.includes(key)));
+    const key = JSON.stringify(passthrough);
+    if (key !== this._passthroughKey) {
+      this._passthroughKey = key;
+      this._passthrough = passthrough;
+      this._dropCard();
+    }
+    this._matchKey = null;
+    if (this._hass) this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._card) this._card.hass = hass;
+    if (this._editor && this._dialog.open) this._editor.hass = hass;
+    if (this._config) this._update();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  set layout(value) {
+    this._layout = value;
+    if (this._card) this._card.layout = value;
+  }
+
+  get layout() {
+    return this._layout;
+  }
+
+  set preview(value) {
+    this._preview = value;
+    if (this._card) this._card.preview = value;
+  }
+
+  get preview() {
+    return this._preview;
+  }
+
+  getCardSize() {
+    return this._card?.getCardSize ? this._card.getCardSize() : 7;
+  }
+
+  getGridOptions() {
+    return this._card?.getGridOptions?.() || { columns: 12, rows: "auto", min_columns: 6 };
+  }
+
+  _t(key, values) {
+    return fill(texts(this._hass)[key] ?? TEXTS.en[key] ?? key, values);
+  }
+
+  // --- State ------------------------------------------------------------------------------------
+
+  _update() {
+    const entity = this._config.entity;
+    const exists = !!entity && !!this._hass.states[entity];
+    if (exists) {
+      this._notice.hidden = true;
+      this._host.hidden = false;
+      this._ensureCard();
+    } else {
+      this._dropCard();
+      this._showNotice(entity);
+    }
+    this._button.hidden = !exists;
+    this._resolveSchedule();
+    this._renderButton();
+  }
+
+  _showNotice(entity) {
+    const missing = entity ? `<p>${esc(this._t("missingEntity", { entity: entity }))}</p>` : "";
+    const html = `${icon(ICON_INFO)}<div>${missing}<p>${esc(this._t("noAvm"))}</p></div>`;
+    if (this._notice.innerHTML !== html) this._notice.innerHTML = html;
+    this._notice.hidden = false;
+    this._host.hidden = true;
+  }
+
+  async _ensureCard() {
+    if (this._card || this._building) return;
+    if (typeof window.loadCardHelpers !== "function") {
+      this._notice.innerHTML = `${icon(ICON_INFO)}<div><p>${esc(this._t("noHelpers"))}</p></div>`;
+      this._notice.hidden = false;
+      return;
+    }
+    const key = this._passthroughKey;
+    this._building = true;
+    try {
+      const helpers = await window.loadCardHelpers();
+      if (key !== this._passthroughKey || !this._hass?.states[this._config.entity]) return;
+      const card = helpers.createCardElement({ type: "thermostat", ...this._passthrough });
+      // An error card is replaced once the real element is defined
+      card.addEventListener("ll-rebuild", (event) => {
+        event.stopPropagation();
+        this._dropCard();
+        this._update();
+      });
+      card.hass = this._hass;
+      if (this._layout !== undefined) card.layout = this._layout;
+      if (this._preview !== undefined) card.preview = this._preview;
+      this._card = card;
+      this._host.replaceChildren(card);
+    } finally {
+      this._building = false;
+    }
+  }
+
+  _dropCard() {
+    this._card = null;
+    this._host.replaceChildren();
+  }
+
+  /** Find the schedule sensor; the AIN needs the unique_id, so this may finish later. */
+  async _resolveSchedule() {
+    const hass = this._hass;
+    const entity = this._config.entity;
+    const explicit = this._config.schedule_entity || "";
+    const sensors = scheduleSensors(hass);
+    const entry = hass.entities?.[entity];
+    const climateName = model.deviceName(entry?.device_id ? hass.devices?.[entry.device_id] : null);
+    const key = JSON.stringify([entity, explicit, entry?.platform, climateName, sensors]);
+    if (key === this._matchKey) return;
+    this._matchKey = key;
+
+    const climate = { platform: entry?.platform, deviceName: climateName, uniqueId: null };
+    let candidates = sensors.map((sensor) => ({ ...sensor, uniqueId: null }));
+    if (!explicit && entry?.platform === AVM_PLATFORM) {
+      this._pending = true;
+      this._renderButton();
+      const [climateId, ...sensorIds] = await Promise.all([
+        uniqueIdOf(hass, entity),
+        ...sensors.map((sensor) => uniqueIdOf(hass, sensor.entityId)),
+      ]);
+      if (key !== this._matchKey) return; // something changed meanwhile
+      climate.uniqueId = climateId;
+      candidates = sensors.map((sensor, index) => ({ ...sensor, uniqueId: sensorIds[index] }));
+    }
+    this._pending = false;
+    this._match = model.matchSchedule({ explicit, climate, candidates });
+    this._renderButton();
+  }
+
+  _renderButton() {
+    const match = this._match;
+    const ready = !this._pending && !!match.entity;
+    this._button.disabled = !ready;
+    let label = ready ? this._t("schedule") : this._pending ? this._t("schedule") : this._t("needSchedule");
+    if (ready && this._unsaved) label += ` – ${this._t("unsaved")}`;
+    this._button.setAttribute("aria-label", label);
+    this._button.title = label;
+    this._dot.hidden = !(ready && this._unsaved);
+    const invalid = !this._pending && match.reason === "invalid" && !this._button.hidden;
+    const hint = invalid ? this._t("invalidSchedule", { entity: this._config.schedule_entity }) : "";
+    this._hint.textContent = hint;
+    this._hint.hidden = !hint;
+  }
+
+  // --- Dialog -----------------------------------------------------------------------------------
+
+  async _open() {
+    const sensor = this._match.entity;
+    if (!sensor || this._dialog.open) return;
+    if (!customElements.get(SCHEDULE_CARD)) await customElements.whenDefined(SCHEDULE_CARD);
+    if (!this._editor || this._editorSensor !== sensor) {
+      this._editor = document.createElement(SCHEDULE_CARD);
+      this._editor.setConfig({ entities: [sensor] });
+      this._editorSensor = sensor;
+      this._body.replaceChildren(this._editor);
+    }
+    this.shadowRoot.getElementById("title").textContent = this._t("schedule");
+    const close = this.shadowRoot.querySelector(".close");
+    close.setAttribute("aria-label", this._t("close"));
+    close.title = this._t("close");
+    this._dialog.showModal();
+    // The schedule card gets hass only while the dialog is open; now with the current state
+    this._editor.hass = this._hass;
+  }
+
+  _closed() {
+    this._unsaved = !!this._editor?.hasUnsavedChanges;
+    this._renderButton();
+    this._button.focus();
+  }
+}
+
+// --- Editor ---------------------------------------------------------------------------------------
+
+class FritzThermostatDialEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+  }
+
+  setConfig(config) {
+    this._config = { ...config };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._form) this._form.hass = hass;
+    else this._render();
+  }
+
+  _t(key) {
+    return texts(this._hass)[key];
+  }
+
+  _changed(values) {
+    const config = { ...this._config, ...values };
+    for (const key of ["schedule_entity", "name"]) {
+      if (!config[key]) delete config[key];
+    }
+    if (typeof config.entity !== "string") config.entity = "";
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+
+  _data() {
+    return { entity: this._config.entity || "", schedule_entity: this._config.schedule_entity || "", name: this._config.name || "" };
+  }
+
+  async _render() {
+    if (!this._hass) return;
+    if (this._form) {
+      this._form.data = this._data();
+      return;
+    }
+    if (this._rendering) return;
+    this._rendering = true;
+    const defined = customElements.get("ha-form")
+      ? true
+      : await Promise.race([
+          customElements.whenDefined("ha-form").then(() => true),
+          new Promise((resolve) => setTimeout(() => resolve(false), 2000)),
+        ]);
+    this._rendering = false;
+    if (defined && !this._forceFallback) {
+      const form = document.createElement("ha-form");
+      form.hass = this._hass;
+      form.schema = [
+        { name: "entity", required: true, selector: { entity: { filter: { domain: "climate", integration: AVM_PLATFORM } } } },
+        { name: "schedule_entity", selector: { entity: { filter: { domain: "sensor", integration: DOMAIN } } } },
+        { name: "name", selector: { text: {} } },
+      ];
+      form.data = this._data();
+      form.computeLabel = (field) => this._t(field.name);
+      form.addEventListener("value-changed", (event) => this._changed(event.detail.value));
+      this.shadowRoot.replaceChildren(form);
+      this._form = form;
+      return;
+    }
+    this._renderFallback();
+  }
+
+  _renderFallback() {
+    const hass = this._hass;
+    const data = this._data();
+    const option = (id, selected) =>
+      `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(id ? hass.states[id]?.attributes?.friendly_name || id : this._t("none"))}</option>`;
+    const climates = avmClimates(hass);
+    if (data.entity && !climates.includes(data.entity)) climates.unshift(data.entity);
+    const sensors = ["", ...scheduleSensors(hass).map((sensor) => sensor.entityId).sort()];
+    const row = "display:flex;flex-direction:column;gap:4px;margin-bottom:12px";
+    this.shadowRoot.innerHTML = `
+      <div style="color:var(--primary-text-color)">
+        <label style="${row}">${esc(this._t("entity"))}<select name="entity">${["", ...climates].map((id) => option(id, data.entity)).join("")}</select></label>
+        <label style="${row}">${esc(this._t("schedule_entity"))}<select name="schedule_entity">${sensors.map((id) => option(id, data.schedule_entity)).join("")}</select></label>
+        <label style="${row}">${esc(this._t("name"))}<input name="name" value="${esc(data.name)}"></label>
+      </div>`;
+    this.shadowRoot.querySelectorAll("select, input").forEach((field) =>
+      field.addEventListener("change", () => this._changed({ [field.name]: field.value })),
+    );
+  }
+}
+
+// Define the elements once the app is defined, in the registry that is current then (the frontend
+// replaces window.customElements with a polyfill for scoped registries, see fritz-thermostat-card.js).
+function defineElements() {
+  const registry = window.customElements;
+  if (!registry.get(CARD_TYPE)) registry.define(CARD_TYPE, FritzThermostatDial);
+  if (!registry.get(EDITOR_TYPE)) registry.define(EDITOR_TYPE, FritzThermostatDialEditor);
+}
+
+if (window.customElements.get("home-assistant")) {
+  defineElements();
+} else {
+  window.customElements.whenDefined("home-assistant").then(defineElements);
+}
+
+const pageLanguage = (document.documentElement.lang || navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
+window.customCards = window.customCards || [];
+if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
+  window.customCards.push({
+    type: CARD_TYPE,
+    name: pageLanguage === "de" ? "FRITZ!DECT Thermostat (Regler)" : "FRITZ!DECT Thermostat (dial)",
+    description:
+      pageLanguage === "de"
+        ? "Thermostat-Karte mit Symbol zum Wochenplan. Braucht die AVM-Integration FRITZ!SmartHome."
+        : "Thermostat card with a button for the weekly schedule. Needs the AVM integration FRITZ!SmartHome.",
+    preview: true,
+    documentationURL: "https://github.com/tycho991/ha-fritz_thermostat",
+  });
+}

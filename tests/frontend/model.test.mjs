@@ -246,6 +246,11 @@ test("group members come from the attribute entity_id", () => {
   ]);
   assert.deepEqual(model.groupMembers({ entity_id: ["climate.wohnzimmer", "sensor.x", 3] }, "climate.wohnzimmer"), []);
   assert.deepEqual(model.groupMembers({ temperature: 21 }, "climate.bad"), []);
+  // Climate Group Helper without "expose member entities"
+  assert.deepEqual(model.groupMembers({ member_entities: ["climate.links", "climate.rechts"] }, "climate.wohnzimmer"), [
+    "climate.links",
+    "climate.rechts",
+  ]);
   assert.deepEqual(model.groupMembers({ entity_id: "climate.bad" }, "climate.x"), []);
   assert.deepEqual(model.groupMembers(undefined, "climate.x"), []);
 });

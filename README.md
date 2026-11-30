@@ -203,7 +203,7 @@ name: Office                               # optional; other options go to the t
   says so; set `schedule_entity` then.
 - **Groups:** `entity` can also be a climate group of FRITZ!SmartHome thermostats, for example
   from [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). The card reads the
-  members from the attribute `entity_id` and finds the schedule of each one. The dialog then shows
+  members from the attribute `entity_id` or `member_entities` (Climate Group Helper) and finds the schedule of each one. The dialog then shows
   one plan for all members (`linked: true`, see above): saving writes it to every member. If a
   member has no schedule sensor, the button is disabled; `schedule_entity` also takes a list.
   Keep the members' plans equal; a group that mirrors changes between its members otherwise sees

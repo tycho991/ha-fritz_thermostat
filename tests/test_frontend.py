@@ -44,7 +44,7 @@ async def test_card_is_served_and_loaded(
     (path,) = paths
     assert path.url_path == f"/{DOMAIN}/frontend"
     assert Path(path.path) == COMPONENT / "frontend"
-    # The card imports model.js without a version, so the browser must revalidate
+    # No long-term caching; the cards also import model.js with their own ?v=
     assert path.cache_headers is False
     assert [call.args for call in add_url.call_args_list] == [
         (hass, f"/{DOMAIN}/frontend/fritz-thermostat-card.js?v={VERSION}"),
@@ -52,6 +52,14 @@ async def test_card_is_served_and_loaded(
     ]
     for name in frontend.CARD_FILES:
         assert (COMPONENT / "frontend" / name).is_file()
+
+
+def test_cards_import_model_with_their_version() -> None:
+    """A cached model.js of an older version must not meet a newer card."""
+    for name in frontend.CARD_FILES:
+        source = (COMPONENT / "frontend" / name).read_text(encoding="utf-8")
+        assert 'from "./model.js"' not in source
+        assert "await import(new URL(`./model.js${new URL(import.meta.url).search}`, import.meta.url).href)" in source
 
 
 async def test_registered_only_once(hass: HomeAssistant, fake_frontend: tuple[AsyncMock, MagicMock]) -> None:

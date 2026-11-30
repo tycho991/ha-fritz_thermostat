@@ -49,7 +49,7 @@ Motivation und Umfang: siehe proposal.md. Anforderungen: siehe `specs/thermostat
 
 ### 1. Eigenes Modul `fritz-thermostat-dial.js`, von `frontend.py` geladen
 
-`frontend.py` lädt beide Einstiegsmodule mit `?v=<version>`, aus einer Liste `CARD_FILES`. Das neue Modul importiert `./model.js` wie die bestehende Karte.
+`frontend.py` lädt beide Einstiegsmodule mit `?v=<version>`, aus einer Liste `CARD_FILES`. Beide importieren `model.js` mit derselben Angabe: `await import(new URL(\`./model.js${new URL(import.meta.url).search}\`, import.meta.url).href)`. Ein statisches `import "./model.js"` hätte keine Versionsangabe. Dann könnte die App nach einem Update eine alte `model.js` aus dem Cache mit einer neuen Karte kombinieren. Aufgefallen ist das beim Test der Gruppen auf gravitino, wo sich nur `model.js` geändert hatte. Weil beide Karten dieselbe Adresse nutzen, teilen sie sich eine Instanz.
 
 Für den Dialog wartet es auf `customElements.whenDefined("fritz-thermostat-card")` und erzeugt das Element per `document.createElement`. Ein direkter Import von `./fritz-thermostat-card.js` würde ohne `?v=` eine zweite Modul-Instanz unter anderer URL laden. Ihr `define` würde zwar übersprungen, aber den Code doppelt ausführen.
 
@@ -154,9 +154,9 @@ Ohne `ha-form` fällt er auf zwei `<select>` und ein Textfeld zurück, wie beim 
 
 ### 8. Gruppen und verknüpfte Räume (ergänzt am 30.11.2026)
 
-**Anlass:** In einem Zimmer auf gravitino hängen zwei Regler. Der Nutzer hat sie mit *Climate Group Helper* (bjrnptrsn/climate_group_helper 1.21.0) zu einer Gruppe zusammengefasst, mit Spiegelung von Solltemperatur und HVAC-Modus. Die Gruppe trägt ihre Mitglieder im Attribut `entity_id` (`status.py`: `attrs[ATTR_ENTITY_ID] = group.climate_entity_ids`), wie die Gruppen von Home Assistant selbst.
+**Anlass:** In einem Zimmer auf gravitino hängen zwei Regler. Der Nutzer hat sie mit *Climate Group Helper* (bjrnptrsn/climate_group_helper 1.21.0) zu einer Gruppe zusammengefasst, mit Spiegelung von Solltemperatur und HVAC-Modus. Die Gruppe trägt ihre Mitglieder immer im Attribut `member_entities`. Im Attribut `entity_id`, wie die Gruppen von Home Assistant selbst, stehen sie nur mit der Option `expose_member_entities`, die standardmäßig aus ist (`status.py`). Das zeigte erst der Test des Nutzers auf gravitino: Das Symbol war gesperrt, weil die Karte zuerst nur `entity_id` las.
 
-**Erkennen:** `groupMembers(attributes, own)` in `model.js` gibt die Klima-Entitäten aus `entity_id` zurück, ohne die Gruppe selbst. Eine Liste nur aus anderen Domänen zählt nicht als Gruppe.
+**Erkennen:** `groupMembers(attributes, own)` in `model.js` gibt die Klima-Entitäten aus `entity_id` zurück, sonst aus `member_entities`, ohne die Gruppe selbst. Eine Liste nur aus anderen Domänen zählt nicht als Gruppe.
 
 **Zuordnen:** `matchSchedules({ explicit, climates, candidates })` in `model.js` ruft für jedes Mitglied `matchSchedule` auf und gibt `{ entities, reason }` zurück, mit `reason` zusätzlich `group`. Eine Gruppe bekommt nur dann Sensoren, wenn jedes Mitglied genau einen hat. Würde nur ein Teil gespeichert, liefen die Pläne auseinander, und die Spiegelung der Gruppe würde zu den Schaltzeiten hin und her schreiben. `schedule_entity` darf eine Liste sein; der erste ungültige Eintrag kommt als `invalid` zurück und erscheint im Hinweis. Die `unique_id` fragt die Karte nur für Mitglieder der Plattform `fritzbox` ab.
 
@@ -184,7 +184,7 @@ Ohne `ha-form` fällt er auf zwei `<select>` und ein Textfeld zurück, wie beim 
 - **[Die Karte erscheint in der Kartenauswahl auch ohne AVM-Integration]** → Die Einträge in `window.customCards` sind statisch. Die Vorschau zeigt dann gleich den Hinweis mit dem Weg über `custom:fritz-thermostat-card`.
 - **[Der Titel der Thermostat-Karte wird bei langen Namen 10 Pixel früher abgeschnitten]** → hingenommen. Wer will, setzt `name`.
 - **[Die Dialog-Karte bekommt geschlossen kein `hass`]** → Beim Öffnen bekommt sie den aktuellen Stand und prüft dann, ob der Plan inzwischen außerhalb geändert wurde. Verloren geht nichts.
-- **[Gruppen-Integrationen ohne Attribut `entity_id`]** → Die Karte behandelt die Entität dann wie einen einzelnen Regler. Das Symbol ist gesperrt, und `schedule_entity` mit einer Liste hilft.
+- **[Gruppen-Integrationen ohne Attribut `entity_id` oder `member_entities`]** → Die Karte behandelt die Entität dann wie einen einzelnen Regler. Das Symbol ist gesperrt, und `schedule_entity` mit einer Liste hilft.
 - **[Mitglieder mit unterschiedlichen Plänen bei `linked`]** → Ein Hinweis nennt die Unterschiede. Speichern gleicht den Plan an, Temperaturen gleicht eine Änderung des Felds an.
 - **[Ein Klick auf `::backdrop` ist auf Touch-Geräten schwer von einem Klick auf den Rand zu unterscheiden]** → Der Inhalt füllt den Dialog ohne eigenen Rand. Klicks im Dialog treffen immer ein inneres Element.
 

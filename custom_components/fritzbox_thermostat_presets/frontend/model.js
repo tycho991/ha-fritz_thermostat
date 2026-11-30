@@ -357,12 +357,13 @@ export function matchSchedule({ explicit, climate, candidates }) {
 }
 
 /**
- * Members of a climate group: the climate entities in the attribute `entity_id`, which group
- * entities of Home Assistant and of group helpers carry. Empty for a single thermostat.
+ * Members of a climate group: the climate entities in the attribute `entity_id` (groups of Home
+ * Assistant, Climate Group Helper with "expose member entities") or `member_entities` (Climate
+ * Group Helper, always set). Empty for a single thermostat.
  */
 export function groupMembers(attributes, own) {
-  const ids = attributes?.entity_id;
-  if (!Array.isArray(ids)) return [];
+  const ids = [attributes?.entity_id, attributes?.member_entities].find(Array.isArray);
+  if (!ids) return [];
   return [...new Set(ids.filter((id) => typeof id === "string" && id.startsWith("climate.") && id !== own))];
 }
 

@@ -1,7 +1,9 @@
 // Thermostat dial card: Home Assistant's own thermostat card for a climate entity of the AVM
 // integration FRITZ!SmartHome, with a small calendar button that opens the weekly schedule
 // editor (fritz-thermostat-card) of the same thermostat in a dialog.
-import * as model from "./model.js";
+// model.js with the same ?v= as this module: a cached copy of an older version cannot meet a newer
+// card after an update, and both cards share one instance.
+const model = await import(new URL(`./model.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 const DOMAIN = "fritzbox_thermostat_presets";
 const AVM_PLATFORM = "fritzbox";

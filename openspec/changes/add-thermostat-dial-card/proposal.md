@@ -24,7 +24,7 @@ Die Karte `custom:fritz-thermostat-card` aus 0.4.0 ist ein Werkzeug zum Bearbeit
   - Er öffnet sich auch auf dem Handy, dort im Vollbild. Er schließt über ✕, die Escape-Taste oder einen Tipp neben den Dialog.
   - Ungespeicherte Änderungen am Wochenplan bleiben beim Schließen erhalten und erscheinen beim nächsten Öffnen wieder.
 - **Gruppen (ergänzt am 30.11.2026):** Zwei Regler in einem Zimmer regelt man in Home Assistant mit einer Klima-Gruppe, etwa aus *Climate Group Helper*. Home Assistant selbst hat keine Klima-Gruppen, und Fritzbox-Gruppen kommen weder über die AVM-Integration noch über diese Integration an.
-  - `entity` darf eine solche Gruppe sein. Die Karte liest die Mitglieder aus dem Attribut `entity_id` und ordnet jedem seinen Sensor *Zeitplan* zu. `schedule_entity` nimmt auch eine Liste.
+  - `entity` darf eine solche Gruppe sein. Die Karte liest die Mitglieder aus dem Attribut `entity_id` oder `member_entities` und ordnet jedem seinen Sensor *Zeitplan* zu. `schedule_entity` nimmt auch eine Liste.
   - Der Dialog zeigt dann einen Plan für alle Mitglieder. Dafür bekommt `fritz-thermostat-card` die Option `linked: true` (mit `title`): Plan, Temperaturen, Zeitplan-Schalter, Urlaub und Abwesenheit gelten für alle Räume der Karte, und ein Hinweis zeigt, worin sie sich unterscheiden.
 - Die Karte wird wie die bestehende mit der Integration ausgeliefert und erscheint in der Kartenauswahl.
 - README (de/en), CHANGELOG, Version 0.5.0.

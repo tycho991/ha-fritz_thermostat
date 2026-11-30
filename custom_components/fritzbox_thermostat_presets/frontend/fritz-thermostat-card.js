@@ -2,7 +2,9 @@
 // Plain ES module without build step or dependencies. It writes only through the actions and
 // entities of the integration; all data comes from the states in `hass`.
 
-import * as model from "./model.js";
+// model.js with the same ?v= as this module: a cached copy of an older version cannot meet a newer
+// card after an update, and both cards share one instance.
+const model = await import(new URL(`./model.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 const CARD_TYPE = "fritz-thermostat-card";
 const EDITOR_TYPE = "fritz-thermostat-card-editor";

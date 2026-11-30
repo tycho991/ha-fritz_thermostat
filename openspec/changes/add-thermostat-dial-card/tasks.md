@@ -100,13 +100,15 @@ Grundlage ist `main` ab 0.4.0 (mit dem Upstream-Merge aus PR #7).
 ## 6. Gruppen (Design-Entscheidung 8, ergänzt am 30.11.2026)
 
 - [x] 6.1 `groupMembers` und `matchSchedules` in `model.js`.
-  - Prüfen: neue Fälle in `tests/frontend/model.test.mjs` (Mitglieder aus `entity_id` ohne Dubletten und ohne die Gruppe selbst; Gruppe mit Sensor für jedes Mitglied → `group`; ein Mitglied ohne Sensor → `none`; mehrdeutig → `ambiguous`; `schedule_entity` als ID, als Liste und mit ungültigem Eintrag → `invalid` mit dem Eintrag). Grün mit `node --test 'tests/frontend/*.test.mjs'`.
+  - Prüfen: neue Fälle in `tests/frontend/model.test.mjs` (Mitglieder aus `entity_id` oder `member_entities` ohne Dubletten und ohne die Gruppe selbst; Gruppe mit Sensor für jedes Mitglied → `group`; ein Mitglied ohne Sensor → `none`; mehrdeutig → `ambiguous`; `schedule_entity` als ID, als Liste und mit ungültigem Eintrag → `invalid` mit dem Eintrag). Grün mit `node --test 'tests/frontend/*.test.mjs'`.
 - [x] 6.2 Option `linked` (und `title`) in `fritz-thermostat-card`: erster Raum ohne Auswahl, „Gilt für …“, Speichern, Temperaturen, Zeitplan-Chip, Urlaub und Abwesenheit für alle Räume, Hinweis bei Unterschieden.
   - Prüfen: in ha-dev mit abgefangenen Aufrufen (nichts erreicht die Box): `set_schedule`, `number.set_value` und `switch.turn_off` gehen an beide Räume, keine Häkchen „für alle Räume“, Hinweis bei abweichender Komfort-Temperatur. Ohne `linked` bleiben Raumauswahl, „Auch speichern für“ und `switch.toggle`.
 - [x] 6.3 Regler-Karte: Gruppe erkennen, Sensoren aller Mitglieder zuordnen, `schedule_entity` als Liste, Dialog mit `linked`, Editor mit Gruppen und Mehrfachauswahl.
   - Prüfen: in ha-dev mit einer gesetzten Test-Gruppe aus zwei Reglern eines Zimmers: Symbol frei, Dialog mit Titel der Gruppe; mit ungültigem Eintrag in der Liste gesperrt mit Hinweis; einzelner Regler unverändert (`ain`); der Editor bietet die Gruppe an. 360 Pixel hell und dunkel ohne waagrechtes Scrollen.
 - [x] 6.4 README (en/de), CHANGELOG.
   - Prüfen: `pytest`, Node-Tests, ruff und `openspec validate --strict` sind grün.
+- [x] 6.6 Korrekturen nach dem ersten Test des Nutzers: Die Karte liest die Mitglieder auch aus `member_entities`, denn *Climate Group Helper* setzt `entity_id` nur mit der Option `expose_member_entities`. Beide Karten laden `model.js` mit ihrem `?v=` (Design-Entscheidung 1).
+  - Prüfen: Node-Test für `member_entities`; `tests/test_frontend.py` prüft den Import mit Version. In ha-dev bekommt eine Testgruppe, die nur `member_entities` hat, beide Sensoren. `model.js` wird genau einmal mit `?v=` geladen, und beide Karten zeichnen.
 - [ ] 6.5 Nutzertest auf gravitino mit der Gruppe des Nutzers: Stand des Branches mit Freigabe kopieren, dann prüfst du auf dem Handy. Speichern aus dem Dialog schreibt auf beide Regler der Gruppe.
   - Prüfen: Deine Rückmeldung steht als Notiz bei dieser Aufgabe.
 

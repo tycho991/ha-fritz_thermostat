@@ -201,7 +201,7 @@ name: Büro                                 # optional; weitere Optionen gehen a
   sagt das; setze dann `schedule_entity`.
 - **Gruppen:** `entity` darf auch eine Klima-Gruppe aus Reglern von FRITZ!SmartHome sein, etwa aus
   [Climate Group Helper](https://github.com/bjrnptrsn/climate_group_helper). Die Karte liest die
-  Mitglieder aus dem Attribut `entity_id` und sucht für jedes den Wochenplan. Der Dialog zeigt dann
+  Mitglieder aus dem Attribut `entity_id` oder `member_entities` (Climate Group Helper) und sucht für jedes den Wochenplan. Der Dialog zeigt dann
   einen Plan für alle Mitglieder (`linked: true`, siehe oben): Speichern schreibt ihn auf jedes
   Mitglied. Fehlt einem Mitglied der Sensor *Zeitplan*, ist das Symbol gesperrt; `schedule_entity`
   nimmt dann auch eine Liste. Halte die Pläne der Mitglieder gleich, sonst sieht eine Gruppe, die

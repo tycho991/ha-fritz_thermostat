@@ -62,7 +62,7 @@ Die Karte MUST den Sensor *Zeitplan* in dieser Reihenfolge bestimmen:
 - **THEN** öffnet das Symbol den Wochenplan von `sensor.bad_zeitplan`
 
 ### Requirement: Gruppe von Thermostaten
-Trägt die Klima-Entität im Attribut `entity_id` eine Liste von Klima-Entitäten, MUST die Karte sie als Gruppe behandeln. Ohne `schedule_entity` MUST sie für jedes Mitglied den Sensor *Zeitplan* wie bei einem einzelnen Regler bestimmen. Nur wenn jedes Mitglied genau einen hat, MUST sie die Sensoren aller Mitglieder zuordnen. Sonst MUST das Symbol gesperrt sein und nennen, dass nicht für jeden Regler der Gruppe ein Wochenplan gefunden wurde.
+Trägt die Klima-Entität im Attribut `entity_id` oder, wie bei *Climate Group Helper*, `member_entities` eine Liste von Klima-Entitäten, MUST die Karte sie als Gruppe behandeln. Ohne `schedule_entity` MUST sie für jedes Mitglied den Sensor *Zeitplan* wie bei einem einzelnen Regler bestimmen. Nur wenn jedes Mitglied genau einen hat, MUST sie die Sensoren aller Mitglieder zuordnen. Sonst MUST das Symbol gesperrt sein und nennen, dass nicht für jeden Regler der Gruppe ein Wochenplan gefunden wurde.
 
 #### Scenario: Gruppe aus zwei Reglern
 - **WHEN** `entity: climate.bad` eine Gruppe mit den Klima-Entitäten der AVM-Integration für „Bad links“ und „Bad rechts“ ist

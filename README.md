@@ -8,7 +8,7 @@
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![License: MIT](https://img.shields.io/github/license/tombrain/fritzbox-thermostat-presets)](LICENSE)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tombrain&repository=fritzbox-thermostat-presets&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace (HACS).](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tombrain&repository=fritzbox-thermostat-presets&category=integration)
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
@@ -62,7 +62,20 @@ from dashboards, scripts and automations.
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended, Home Assistant 2026.11 or newer)
+
+Since Home Assistant 2026.11, HACS is built in as the **Marketplace**.
+
+1. Go to **Settings → Marketplace** and select **Add from link** in the upper-right corner.
+2. Enter `https://github.com/tombrain/fritzbox-thermostat-presets` and select **Add**. If asked for the type, choose **Integration**.
+   The first time, the Marketplace asks you to connect GitHub: it shows a code that you confirm
+   on GitHub.
+3. Open **Thermostat Presets for Fritzbox** and download it.
+4. Restart Home Assistant.
+
+Updates then appear as an update entity like for any other Marketplace repository.
+
+### HACS (Home Assistant before 2026.11)
 
 1. In HACS open the menu (⋮) → **Custom repositories**.
 2. Add `https://github.com/tombrain/fritzbox-thermostat-presets` with type **Integration**.
@@ -117,7 +130,7 @@ entities:
 
 The integration ships its own dashboard card. It shows the weekly schedule, the temperatures and the
 holidays of one room at a time and writes through the actions and entities of the integration.
-No resource entry and no separate HACS download are needed: after installing the integration and
+No resource entry and no separate download in the Marketplace or HACS are needed: after installing the integration and
 restarting Home Assistant, add the card in the dashboard editor (**Add card → FRITZ!DECT
 Thermostat**) or with YAML:
 
@@ -474,7 +487,7 @@ docker run --rm -v "$PWD:/repo" -w /repo python:3.14-slim \
 This repository is a fork of
 [tombrain/fritzbox-thermostat-presets](https://github.com/tombrain/fritzbox-thermostat-presets).
 It extends the integration with the thermostat's **weekly schedule** (read and write), its
-**holiday periods** and, later, a Lovelace card. The domain `fritzbox_thermostat_presets` is kept
+**holiday periods** and a dashboard card. The domain `fritzbox_thermostat_presets` is kept
 so the changes can be offered upstream; installing this fork replaces the original integration.
 
 Upstream changes are merged with:

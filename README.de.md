@@ -2,7 +2,7 @@
 
 # Thermostat Presets for Fritzbox
 
-[![In Home Assistant öffnen und dieses Repository in HACS anzeigen.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tombrain&repository=fritzbox-thermostat-presets&category=integration)
+[![In Home Assistant öffnen und dieses Repository im Marketplace (HACS) anzeigen.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tombrain&repository=fritzbox-thermostat-presets&category=integration)
 
 🇬🇧 [English documentation](README.md)
 
@@ -56,7 +56,20 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 
 ## Installation
 
-### Über HACS (empfohlen)
+### Über den Marketplace (empfohlen, ab Home Assistant 2026.11)
+
+Seit Home Assistant 2026.11 ist HACS als **Marketplace** eingebaut.
+
+1. **Einstellungen → Marketplace** öffnen und oben rechts **Aus Link hinzufügen** wählen.
+2. `https://github.com/tombrain/fritzbox-thermostat-presets` eingeben und **Hinzufügen** wählen. Falls nach dem Typ gefragt wird,
+   **Integration** wählen. Beim ersten Mal bittet der Marketplace darum, GitHub zu verbinden: Er
+   zeigt einen Code, den du auf GitHub bestätigst.
+3. **Thermostat Presets for Fritzbox** öffnen und herunterladen.
+4. Home Assistant neu starten.
+
+Updates erscheinen danach wie bei jedem anderen Marketplace-Repository als Update-Entität.
+
+### Über HACS (Home Assistant vor 2026.11)
 
 1. In HACS das Menü (⋮) → **Benutzerdefinierte Repositories** öffnen.
 2. `https://github.com/tombrain/fritzbox-thermostat-presets` mit dem Typ **Integration** hinzufügen.
@@ -67,7 +80,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 
 1. Den Ordner `custom_components/fritzbox_thermostat_presets` in den Ordner
    `custom_components` deiner Home-Assistant-Konfiguration kopieren.
-   Bei Home Assistant OS geht das z. B. mit dem Samba- oder File-Editor-Add-on.
+   Bei Home Assistant OS geht das z. B. mit der Samba- oder File-Editor-App (früher Add-on).
 2. Home Assistant neu starten.
 
 ## Einrichtung
@@ -113,7 +126,7 @@ entities:
 
 Die Integration bringt eine eigene Dashboard-Karte mit. Sie zeigt Wochenplan, Temperaturen und
 Urlaub jeweils eines Raums und schreibt über die Aktionen und Entitäten der Integration. Ein
-Ressourcen-Eintrag oder ein eigener HACS-Download ist nicht nötig: Nach der Installation und einem
+Ressourcen-Eintrag oder ein eigener Download im Marketplace oder in HACS ist nicht nötig: Nach der Installation und einem
 Neustart von Home Assistant fügst du die Karte im Dashboard-Editor hinzu (**Karte hinzufügen →
 FRITZ!DECT Thermostat**) oder per YAML:
 

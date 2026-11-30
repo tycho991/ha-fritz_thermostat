@@ -109,8 +109,9 @@ Grundlage ist `main` ab 0.4.0 (mit dem Upstream-Merge aus PR #7).
   - Prüfen: `pytest`, Node-Tests, ruff und `openspec validate --strict` sind grün.
 - [x] 6.6 Korrekturen nach dem ersten Test des Nutzers: Die Karte liest die Mitglieder auch aus `member_entities`, denn *Climate Group Helper* setzt `entity_id` nur mit der Option `expose_member_entities`. Beide Karten laden `model.js` mit ihrem `?v=` (Design-Entscheidung 1).
   - Prüfen: Node-Test für `member_entities`; `tests/test_frontend.py` prüft den Import mit Version. In ha-dev bekommt eine Testgruppe, die nur `member_entities` hat, beide Sensoren. `model.js` wird genau einmal mit `?v=` geladen, und beide Karten zeichnen.
-- [ ] 6.5 Nutzertest auf gravitino mit der Gruppe des Nutzers: Stand des Branches mit Freigabe kopieren, dann prüfst du auf dem Handy. Speichern aus dem Dialog schreibt auf beide Regler der Gruppe.
+- [x] 6.5 Nutzertest auf gravitino mit der Gruppe des Nutzers: Stand des Branches mit Freigabe kopieren, dann prüfst du auf dem Handy. Speichern aus dem Dialog schreibt auf beide Regler der Gruppe.
   - Prüfen: Deine Rückmeldung steht als Notiz bei dieser Aufgabe.
+  - Notiz (30.11.2026): Beim ersten Test war das Symbol gesperrt, weil die Gruppe ihre Mitglieder nur in `member_entities` führt (behoben in 6.6). Claude hat den korrigierten Stand (`0bbe006`) mit Freigabe auf gravitino kopiert. Nutzer: „Ich habe getestet, soweit möglich.“
 
 ## Workflow follow-up
 

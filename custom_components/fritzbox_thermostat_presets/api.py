@@ -85,10 +85,27 @@ def is_group_unit(unit: dict[str, Any]) -> bool:
     return bool(unit.get("isGroupUnit")) or unit.get("unitType") == "thermostatGroup"
 
 
+def _unit_name(unit: dict[str, Any]) -> str | None:
+    """Name of a unit without surrounding spaces, which the Fritzbox keeps from its UI; None if blank."""
+    name = unit.get("name")
+    return name.strip() or None if isinstance(name, str) else None
+
+
+def _with_clean_name(unit: dict[str, Any]) -> dict[str, Any]:
+    """The unit with its name stripped, or without a name if it is blank (callers fall back to the UID)."""
+    name = _unit_name(unit)
+    if name == unit.get("name"):
+        return unit
+    cleaned = {key: value for key, value in unit.items() if key != "name"}
+    if name is not None:
+        cleaned["name"] = name
+    return cleaned
+
+
 def thermostats_from_units(units: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Thermostat units keyed by UID; groups also have a thermostatInterface and are left out."""
     return {
-        unit["UID"]: unit
+        unit["UID"]: _with_clean_name(unit)
         for unit in units
         if "thermostatInterface" in (unit.get("interfaces") or {}) and not is_group_unit(unit)
     }
@@ -96,7 +113,7 @@ def thermostats_from_units(units: list[dict[str, Any]]) -> dict[str, dict[str, A
 
 def groups_from_units(units: list[dict[str, Any]]) -> dict[str, str]:
     """Names of the group units keyed by UID."""
-    return {unit["UID"]: unit.get("name") or unit["UID"] for unit in units if is_group_unit(unit)}
+    return {unit["UID"]: _unit_name(unit) or unit["UID"] for unit in units if is_group_unit(unit)}
 
 
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:

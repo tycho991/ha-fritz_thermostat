@@ -130,6 +130,8 @@ entities:
 
 ### Thermostat card
 
+> 📖 **[Guide with screenshots](docs/cards.md)**: both cards, use with FRITZ!SmartHome and groups of thermostats.
+
 The integration ships its own dashboard card. It shows the weekly schedule, the temperatures and the
 holidays of one room at a time and writes through the actions and entities of the integration.
 No resource entry and no separate download in the Marketplace or HACS are needed: after installing the integration and
@@ -178,6 +180,8 @@ The card follows the language of your user profile (German or English) and the t
 Home Assistant, and works in light and dark themes and on phones.
 
 ### Thermostat dial card
+
+> 📖 **[Guide with screenshots](docs/cards.md)**: both cards, use with FRITZ!SmartHome and groups of thermostats.
 
 If you also use the AVM integration **FRITZ!SmartHome** (`fritzbox`, part of Home Assistant), a
 second card combines its round thermostat card with the weekly schedule. It shows Home Assistant's

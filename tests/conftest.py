@@ -37,13 +37,14 @@ THERMOSTAT = {
 }
 
 
-# The device of the thermostat in overview/devices (fields as in the REST API documentation)
+# The device of the thermostat in overview/devices; product name, model ID, manufacturer and firmware
+# as a FRITZ!DECT 301 reports them (FRITZ!OS 8.51), the other fields as in the REST API documentation
 DEVICE = {
     "UID": "12345 0000001",
     "ain": "12345 0000001",
     "name": "Living room",
-    "productName": "FRITZ!DECT 301",
-    "hardwareModelId": "0x0000",
+    "productName": "FRITZ!Smart Thermo 301",
+    "hardwareModelId": "0x60007",
     "manufacturer": "AVM",
     "firmwareVersion": "05.34",
     "productCategory": "thermostat",

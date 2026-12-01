@@ -37,6 +37,21 @@ THERMOSTAT = {
 }
 
 
+# The device of the thermostat in overview/devices (fields as in the REST API documentation)
+DEVICE = {
+    "UID": "12345 0000001",
+    "ain": "12345 0000001",
+    "name": "Living room",
+    "productName": "FRITZ!DECT 301",
+    "hardwareModelId": "0x0000",
+    "manufacturer": "AVM",
+    "firmwareVersion": "05.34",
+    "productCategory": "thermostat",
+    "unitUids": [UID],
+    "pushMail": {"isEnabled": True, "mailAddress": "someone@example.com"},
+}
+
+
 GROUP_UID = "grp000000-0000001"
 # A Fritzbox group with the thermostat as member; it must not become a device
 GROUP = {
@@ -65,6 +80,7 @@ def mock_api() -> Generator[AsyncMock]:
         api.get_thermostats.return_value = {UID: THERMOSTAT}
         api.get_units.side_effect = lambda: [THERMOSTAT, GROUP]
         api.get_unit_config.side_effect = lambda uid: load_unit_config()
+        api.get_devices.side_effect = lambda: [DEVICE]
         yield api
 
 

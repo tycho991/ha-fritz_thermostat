@@ -116,6 +116,20 @@ def groups_from_units(units: list[dict[str, Any]]) -> dict[str, str]:
     return {unit["UID"]: _unit_name(unit) or unit["UID"] for unit in units if is_group_unit(unit)}
 
 
+def device_details(device: dict[str, Any]) -> dict[str, str]:
+    """Manufacturer, model, model ID and firmware of a device of overview/devices, as device registry fields.
+
+    Only fields the box reports as a non-empty text are returned.
+    """
+    fields = {
+        "manufacturer": device.get("manufacturer"),
+        "model": device.get("productName"),
+        "model_id": device.get("hardwareModelId"),
+        "sw_version": device.get("firmwareVersion"),
+    }
+    return {key: value.strip() for key, value in fields.items() if isinstance(value, str) and value.strip()}
+
+
 def _solve_pbkdf2_challenge(challenge: str, password: str) -> str:
     # Format: 2$<iter1>$<salt1>$<iter2>$<salt2>
     _, iter1, salt1, iter2, salt2 = challenge.split("$")
@@ -184,6 +198,10 @@ class FritzSmartHomeApi:
     async def get_units(self) -> list[dict[str, Any]]:
         """Return all units of overview/units (thermostats, groups, other devices)."""
         return await self._request("GET", "overview/units") or []
+
+    async def get_devices(self) -> list[dict[str, Any]]:
+        """Return all devices of overview/devices (product name, firmware, units of each device)."""
+        return await self._request("GET", "overview/devices") or []
 
     async def get_thermostats(self) -> dict[str, dict[str, Any]]:
         """Return all thermostat units keyed by UID, without groups."""

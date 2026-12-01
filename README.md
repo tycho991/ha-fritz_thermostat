@@ -500,7 +500,8 @@ logger:
 ### Diagnostics
 
 **Settings → Devices & services → Thermostat Presets for Fritzbox → ⋮ → Download diagnostics.**
-Username and password are removed. Please attach this file to bug reports.
+Username and password are removed, as are the push mail settings of the devices. Please attach this
+file to bug reports.
 
 ## Development
 

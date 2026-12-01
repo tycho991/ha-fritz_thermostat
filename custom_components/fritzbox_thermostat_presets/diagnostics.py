@@ -11,6 +11,8 @@ from homeassistant.core import HomeAssistant
 from .coordinator import ThermostatPresetsConfigEntry
 
 TO_REDACT = {CONF_PASSWORD, CONF_USERNAME}
+# Push mail settings of a device can hold e-mail addresses
+DEVICE_REDACT = {"pushMail"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -23,4 +25,5 @@ async def async_get_config_entry_diagnostics(
         "unit_configurations": entry.runtime_data.schedule.data,
         "remembered_schedules": entry.runtime_data.schedule.remembered,
         "holidays": entry.runtime_data.schedule.holidays,
+        "devices": async_redact_data(entry.runtime_data.schedule.devices, DEVICE_REDACT),
     }

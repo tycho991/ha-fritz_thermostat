@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -18,6 +19,7 @@ from .api import (
     FritzConnectionError,
     FritzError,
     FritzSmartHomeApi,
+    device_details,
     groups_from_units,
     thermostats_from_units,
 )
@@ -100,6 +102,8 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Serializes read-modify-write of holiday periods (actions, number, cleanup)
         self.holiday_lock = asyncio.Lock()
         self._cleanup_failed: set[str] = set()
+        # Devices of overview/devices keyed by device UID: product name and firmware of the thermostats
+        self.devices: dict[str, dict[str, Any]] = {}
 
     async def async_load_remembered(self) -> None:
         """Load the remembered schedules and holiday data; call before the first refresh."""
@@ -214,7 +218,44 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         if errors and not data:
             raise UpdateFailed("; ".join(errors))
         await self._async_remember(data)
+        await self._async_load_devices()
         return data
+
+    # --- Model and firmware --------------------------------------------------------------
+
+    async def _async_load_devices(self) -> None:
+        """Read the devices of the box and write model and firmware to the device registry."""
+        try:
+            devices = await self.presets.api.get_devices()
+        except FritzError as err:
+            # Only the device page shows these; keep the last known values
+            LOGGER.debug("Could not load the devices of the FRITZ!Box: %s", err)
+            return
+        self.devices = {device["UID"]: device for device in devices if isinstance(device, dict) and "UID" in device}
+        self.async_update_device_registry()
+
+    @callback
+    def async_update_device_registry(self) -> None:
+        """Write manufacturer, model and firmware of the thermostats to their devices if they changed.
+
+        Devices the entities have not created yet are left out; call again after the platforms are set up.
+        """
+        dev_reg = dr.async_get(self.hass)
+        # Identifiers are only unique within a config entry
+        entries = {
+            identifier: entry
+            for entry in dr.async_entries_for_config_entry(dev_reg, self.config_entry.entry_id)
+            for domain, identifier in entry.identifiers
+            if domain == DOMAIN
+        }
+        for uid, unit in (self.presets.data or {}).items():
+            device = self.devices.get(unit.get("deviceUid") or unit.get("ain", uid))
+            entry = entries.get(unit.get("ain", uid))
+            if device is None or entry is None:
+                continue
+            details = device_details(device)
+            if any(getattr(entry, key) != value for key, value in details.items()):
+                dev_reg.async_update_device(entry.id, **details)
 
 
 @dataclass

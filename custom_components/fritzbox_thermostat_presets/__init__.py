@@ -53,6 +53,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
 
     entry.runtime_data = RuntimeData(presets=presets, schedule=schedule)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The entities have created the devices only now
+    schedule.async_update_device_registry()
     return True
 
 

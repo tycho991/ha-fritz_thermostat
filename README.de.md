@@ -506,7 +506,8 @@ logger:
 ### Diagnosedaten
 
 **Einstellungen → Geräte & Dienste → Thermostat Presets for Fritzbox → ⋮ → Diagnosedaten herunterladen.**
-Benutzername und Passwort werden entfernt. Bitte diese Datei an Fehlerberichte anhängen.
+Benutzername und Passwort werden entfernt, ebenso die Push-Mail-Einstellungen der Geräte. Bitte
+diese Datei an Fehlerberichte anhängen.
 
 ## Lizenz
 

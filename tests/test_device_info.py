@@ -30,13 +30,13 @@ def thermostat_device(hass: HomeAssistant) -> dr.DeviceEntry:
 def test_device_details() -> None:
     assert device_details(DEVICE) == {
         "manufacturer": "AVM",
-        "model": "FRITZ!DECT 301",
-        "model_id": "0x0000",
+        "model": "FRITZ!Smart Thermo 301",
+        "model_id": "0x60007",
         "sw_version": "05.34",
     }
     # Missing, blank and non-text values are left out, text is stripped
-    assert device_details({"productName": " FRITZ!DECT 301 ", "firmwareVersion": "", "manufacturer": None}) == {
-        "model": "FRITZ!DECT 301"
+    assert device_details({"productName": " FRITZ!Smart Thermo 301 ", "firmwareVersion": "", "manufacturer": None}) == {
+        "model": "FRITZ!Smart Thermo 301"
     }
     assert device_details({"hardwareModelId": 7}) == {}
 
@@ -49,8 +49,8 @@ async def test_device_shows_model_and_firmware(
     device = thermostat_device(hass)
     assert (device.manufacturer, device.model, device.model_id, device.sw_version) == (
         "AVM",
-        "FRITZ!DECT 301",
-        "0x0000",
+        "FRITZ!Smart Thermo 301",
+        "0x60007",
         "05.34",
     )
     assert device.name == "Living room"
@@ -75,7 +75,7 @@ async def test_device_found_by_device_uid(
     mock_api.get_devices.side_effect = lambda: [{**DEVICE, "UID": "device-1"}]
     await setup_integration(hass, config_entry)
 
-    assert thermostat_device(hass).model == "FRITZ!DECT 301"
+    assert thermostat_device(hass).model == "FRITZ!Smart Thermo 301"
 
 
 async def test_without_devices_setup_works_and_values_are_kept(
@@ -108,5 +108,5 @@ async def test_diagnostics_contain_devices_without_push_mail(
     diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
 
     device = diagnostics["devices"][DEVICE["UID"]]
-    assert device["productName"] == "FRITZ!DECT 301"
+    assert device["productName"] == "FRITZ!Smart Thermo 301"
     assert device["pushMail"] == "**REDACTED**"

@@ -10,8 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The device page shows the model, model ID and firmware of every thermostat (for example
-  "FRITZ!DECT 301", firmware "05.34") instead of an unknown model. They are read from the
-  Fritzbox every 10 minutes with the schedules, so a firmware update shows up there too.
+  "FRITZ!Smart Thermo 301 (0x60007)", firmware "05.34") instead of an unknown model. The values are
+  read from the Fritzbox every 10 minutes with the schedules, so a firmware update shows up there too.
+  The Fritzbox reports the FRITZ!DECT 301 under its new product name FRITZ!Smart Thermo 301.
 - The diagnostics contain the devices of the Fritzbox, without their push mail settings.
 
 ## [0.5.1] - 2026-11-30

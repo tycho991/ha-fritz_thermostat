@@ -121,8 +121,6 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Time of the last successful read per thermostat, and the thermostats of a logged outage
         self._last_read: dict[str, datetime] = {}
         self._unreadable: set[str] = set()
-        # Devices of overview/devices keyed by device UID: product name and firmware of the thermostats
-        self.devices: dict[str, dict[str, Any]] = {}
 
     async def async_load_remembered(self) -> None:
         """Load the remembered schedules and holiday data; call before the first refresh."""
@@ -239,7 +237,6 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         if errors and not data:
             raise UpdateFailed("; ".join(errors))
         await self._async_remember(data)
-        await self._async_load_devices()
         return data
 
     def _name(self, uid: str) -> str:
@@ -266,39 +263,60 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             LOGGER.warning("Could not load the timer of %s: %s", self._name(uid), err)
             self._unreadable.add(uid)
 
-    # --- Model and firmware --------------------------------------------------------------
 
-    async def _async_load_devices(self) -> None:
-        """Read the devices of the box and write model and firmware to the device registry."""
+def device_ains(device: dr.DeviceEntry) -> set[str]:
+    """AINs of the thermostats of this integration in a device.
+
+    Devices of other integrations can have identifiers with any number of parts.
+    """
+    return {identifier[1] for identifier in device.identifiers if len(identifier) == 2 and identifier[0] == DOMAIN}
+
+
+class DeviceCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
+    """Devices of overview/devices keyed by device UID: manufacturer, model and firmware of the thermostats.
+
+    Only the device page shows them, so they are read every 10 minutes independent of the schedules and
+    the writing actions, and an error keeps the last values without a warning.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, entry: ThermostatPresetsConfigEntry, presets: ThermostatPresetsCoordinator
+    ) -> None:
+        super().__init__(
+            hass, LOGGER, config_entry=entry, name=f"{DOMAIN}_devices", update_interval=SCHEDULE_UPDATE_INTERVAL
+        )
+        self.presets = presets
+
+    async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:
             devices = await self.presets.api.get_devices()
         except FritzError as err:
-            # Only the device page shows these; keep the last known values
             LOGGER.debug("Could not load the devices of the FRITZ!Box: %s", err)
-            return
-        self.devices = {device["UID"]: device for device in devices if isinstance(device, dict) and "UID" in device}
-        self.async_update_device_registry()
+            return self.data or {}
+        return {device["UID"]: device for device in devices if isinstance(device, dict) and "UID" in device}
 
     @callback
     def async_update_device_registry(self) -> None:
         """Write manufacturer, model and firmware of the thermostats to their devices if they changed.
 
+        The manufacturer is the one the box reports; "AVM" only while none is known for the device.
         Devices the entities have not created yet are left out; call again after the platforms are set up.
         """
         dev_reg = dr.async_get(self.hass)
         # Identifiers are only unique within a config entry
         entries = {
-            identifier: entry
+            ain: entry
             for entry in dr.async_entries_for_config_entry(dev_reg, self.config_entry.entry_id)
-            for domain, identifier in entry.identifiers
-            if domain == DOMAIN
+            for ain in device_ains(entry)
         }
         for uid, unit in (self.presets.data or {}).items():
-            device = self.devices.get(unit.get("deviceUid") or unit.get("ain", uid))
             entry = entries.get(unit.get("ain", uid))
-            if device is None or entry is None:
+            if entry is None:
                 continue
-            details = device_details(device)
+            device = (self.data or {}).get(unit.get("deviceUid") or unit.get("ain", uid))
+            details = device_details(device) if device else {}
+            if "manufacturer" not in details and not entry.manufacturer:
+                details["manufacturer"] = "AVM"
             if any(getattr(entry, key) != value for key, value in details.items()):
                 dev_reg.async_update_device(entry.id, **details)
 
@@ -309,3 +327,4 @@ class RuntimeData:
 
     presets: ThermostatPresetsCoordinator
     schedule: ScheduleCoordinator
+    devices: DeviceCoordinator

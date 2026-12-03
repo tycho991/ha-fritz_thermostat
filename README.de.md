@@ -42,7 +42,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 | | |
 |---|---|
 | Fritzbox | FRITZ!OS **8.20** oder neuer |
-| Thermostate | FRITZ!DECT 301 (getestet); 302 und andere Thermostate, die die REST-API kennt, sollten funktionieren |
+| Thermostate | FRITZ!DECT 301 (getestet; von der Fritzbox als FRITZ!Smart Thermo 301 gemeldet); 302 und andere Thermostate, die die REST-API kennt, sollten funktionieren |
 | Home Assistant | 2025.3 oder neuer |
 | Fritzbox-Benutzer | Rechte **Smart Home** und **FRITZ!Box Einstellungen** |
 

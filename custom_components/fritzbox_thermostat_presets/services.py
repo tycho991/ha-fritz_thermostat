@@ -13,7 +13,7 @@ import voluptuous as vol
 
 from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN, LOGGER
-from .coordinator import RuntimeData
+from .coordinator import RuntimeData, device_ains
 from .schedule import ScheduleError, days_to_fritz, schedule_from_config
 
 try:  # Home Assistant 2025.7+
@@ -128,7 +128,7 @@ def _resolve_thermostats(hass: HomeAssistant, call: ServiceCall) -> list[Thermos
         device = dev_reg.async_get(device_id)
         if device is None:
             continue
-        ains = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
+        ains = device_ains(device)
         if not ains:
             continue
         for entry_id in _device_config_entry_ids(device):

@@ -1,5 +1,6 @@
 """Tests for the number entities."""
 
+import copy
 from datetime import timedelta
 import logging
 from unittest.mock import AsyncMock
@@ -59,6 +60,34 @@ async def test_keep_last_value_on_transient_connection_error(
 
     assert hass.states.get(COMFORT).state == "22.0"
     assert hass.states.get(COMFORT).state != "unavailable"
+
+
+async def test_two_changes_in_a_row_show_the_stored_values_at_once(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    """The box keeps what was written; the entity shows it as soon as the call returns (no 10 s throttle)."""
+    await setup_integration(hass, config_entry)
+    stored = {"comfortTemperature": 22.0, "reducedTemperature": 18.0}
+
+    async def set_temperature(uid: str, key: str, celsius: float) -> None:
+        stored[key] = celsius
+
+    def units() -> list[dict]:
+        thermostat = copy.deepcopy(THERMOSTAT)
+        for key, celsius in stored.items():
+            thermostat["interfaces"]["thermostatInterface"][key] = {"mode": "temperature", "celsius": celsius}
+        return [thermostat]
+
+    mock_api.set_temperature.side_effect = set_temperature
+    mock_api.get_units.side_effect = units
+
+    for entity, value in ((COMFORT, 21.0), (ECO, 17.0)):
+        await hass.services.async_call(
+            NUMBER_DOMAIN, SERVICE_SET_VALUE, {ATTR_ENTITY_ID: entity, ATTR_VALUE: value}, blocking=True
+        )
+        assert float(hass.states.get(entity).state) == value
+
+    assert float(hass.states.get(COMFORT).state) == 21.0
 
 
 async def test_values_expire_after_ten_minutes_without_answer(

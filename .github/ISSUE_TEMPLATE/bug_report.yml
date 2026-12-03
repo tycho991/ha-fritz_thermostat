@@ -34,7 +34,8 @@ body:
     id: thermostats
     attributes:
       label: Thermostat models
-      placeholder: "FRITZ!DECT 301"
+      description: The device page shows a FRITZ!DECT 301 as FRITZ!Smart Thermo 301, the name the box reports.
+      placeholder: "FRITZ!DECT 301 (reported by the box as FRITZ!Smart Thermo 301)"
   - type: textarea
     id: logs
     attributes:

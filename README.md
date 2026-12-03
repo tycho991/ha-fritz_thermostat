@@ -48,7 +48,7 @@ from dashboards, scripts and automations.
 | | |
 |---|---|
 | Fritzbox | FRITZ!OS **8.20** or newer |
-| Thermostats | FRITZ!DECT 301 (tested), 302 and other thermostats exposed by the REST API should work |
+| Thermostats | FRITZ!DECT 301 (tested; the Fritzbox reports it as FRITZ!Smart Thermo 301), 302 and other thermostats exposed by the REST API should work |
 | Home Assistant | 2025.3 or newer |
 | Fritzbox user | rights **Smart Home** and **FRITZ!Box Einstellungen** (FRITZ!Box settings) |
 

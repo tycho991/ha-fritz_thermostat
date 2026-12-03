@@ -25,5 +25,5 @@ async def async_get_config_entry_diagnostics(
         "unit_configurations": entry.runtime_data.schedule.data,
         "remembered_schedules": entry.runtime_data.schedule.remembered,
         "holidays": entry.runtime_data.schedule.holidays,
-        "devices": async_redact_data(entry.runtime_data.schedule.devices, DEVICE_REDACT),
+        "devices": async_redact_data(entry.runtime_data.devices.data, DEVICE_REDACT),
     }

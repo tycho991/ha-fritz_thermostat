@@ -492,6 +492,16 @@ bleibt nicht verfügbar und lässt sich auf seiner Geräteseite über **Löschen
 | Wert in Home Assistant geändert, aber das Thermostat-Display zeigt noch den alten | Die Fritzbox überträgt den neuen Wert beim nächsten Funkkontakt des Thermostats; das kann einige Minuten dauern. |
 | Thermostat erscheint doppelt | Diese Integration legt eigene Geräte an, getrennt von der AVM-FRITZ!SmartHome-Integration. |
 
+### Die Fritzbox antwortet nicht
+
+Kurze Ausfälle (Neustart der Fritzbox, Firmware-Update, unterbrochene Verbindung) fallen nicht auf:
+die Entitäten behalten ihre letzten Werte. Sie werden **nicht verfügbar**, wenn die Fritzbox
+länger als 10 Minuten nicht geantwortet hat (Komfort-/Eco-Temperatur, *Urlaub aktiv*) oder länger
+als 25 Minuten (Zeitplan, *Zeitplan aktiv*, Urlaubstemperatur, je Thermostat), damit Automationen
+sich nicht auf alte Werte verlassen. Mit der ersten Antwort der Fritzbox sind sie wieder da. Im Log
+steht eine Warnung zu Beginn und eine Meldung am Ende eines Ausfalls. Anfragen an die Fritzbox
+laufen nacheinander, eine abgelaufene Sitzung wird so einmal erneuert.
+
 ### Debug-Protokoll
 
 In der `configuration.yaml`:

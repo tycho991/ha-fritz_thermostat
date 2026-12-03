@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- After the session on the Fritzbox expired, requests that ran at the same time could log each other
+  out, so Home Assistant asked for new credentials although the password was right. Requests to the
+  Fritzbox now run one after another; an expired session is renewed once.
+- A response of the Fritzbox that is not readable (a web page instead of JSON, an empty or broken
+  answer, a broken login challenge) counts as a connection problem. It no longer aborts the whole
+  poll or an action: the other thermostats are read and written, and the message names the thermostat.
+  Setup shows *Failed to connect* instead of *Unexpected error*.
+
+### Changed
+
+- While the Fritzbox does not answer, the entities show their last values only for a while: comfort
+  and eco temperature and *Holiday active* for 10 minutes, schedule, *Schedule active* and holiday
+  temperature for 25 minutes (per thermostat). After that they are **unavailable** until the Fritzbox
+  answers again. Before, they showed the old values without limit. Automations that relied on the
+  frozen value now see `unavailable`.
+- An outage is logged once as a warning, with a message when it ends, instead of a warning with every
+  poll.
+
 ## [0.5.2] - 2026-12-01
 
 ### Fixed

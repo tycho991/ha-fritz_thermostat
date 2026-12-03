@@ -153,6 +153,23 @@ timer and summer period were unchanged.
 | `clear_holidays` | Box without periods and temperature (`mode: unknown`); *Holiday temperature* keeps 16 (remembered) |
 | Log | The previous periods of every write are logged; no errors |
 
+### Real test of outages (ha-dev, change `harden-box-connection`)
+
+On 2026-12-03 against the four thermostats of the box, read only (nothing was written). ha-dev ran
+for 15 minutes normally; then the network of the container was disconnected for 12.5 minutes and
+reconnected. The states of all entities of the integration were read every minute.
+
+| Phase | Result |
+|---|---|
+| 15 minutes of normal polling | All 24 entities available; no warning or error of the integration in the log |
+| Box not reachable, up to 10 minutes | Comfort, eco and *Holiday active* keep their values; one warning for the outage, the following failed polls only at debug level |
+| Schedule poll in the outage (minute 4) | One warning per thermostat; schedule sensors, switches and holiday temperature stay available |
+| After 11 minutes | Comfort, eco and *Holiday active* of all four thermostats `unavailable` (the coordinator logs one error); the schedule entities are still available (limit 25 minutes) |
+| Network reconnected | All entities available again within 30 seconds; one message "recovered" for the overview and one per thermostat for the schedule |
+
+No reauthentication was started and no "invalid authentication" or "unexpected error" appeared.
+The 25-minute limit of the schedule entities is covered by the unit tests only.
+
 ### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
 
 The groups had already been deleted on the box (see [Groups](#groups)), so the old group devices

@@ -294,6 +294,27 @@ async def test_set_schedule_partial_failure(
     assert config_entry.runtime_data.schedule.data[UID]["timer"]["weekly"] == PLAN_ENTRIES
 
 
+async def test_set_schedule_unreadable_response_of_one_target(
+    hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    """HTML instead of JSON (a connection error of the client) for the first target: the second is written."""
+
+    async def html_for_living_room(uid: str) -> dict[str, Any]:
+        if uid == UID:
+            raise FritzConnectionError("GET configuration/units/x returned no JSON (HTTP 200)")
+        return await box.get_unit_config(uid)
+
+    mock_api.get_unit_config.side_effect = html_for_living_room
+    targets = [device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")]
+    with pytest.raises(HomeAssistantError) as excinfo:
+        await call(hass, "set_schedule", {"device_id": targets, "schedule": PLAN})
+
+    assert excinfo.value.translation_key == "set_schedule_failed"
+    assert excinfo.value.translation_placeholders["errors"].startswith("Living room: ")
+    assert box.configs[UID2]["timer"]["weekly"] == PLAN_ENTRIES
+    assert box.configs[UID]["timer"]["weekly"] != PLAN_ENTRIES
+
+
 async def test_set_schedule_skips_unreadable_thermostat(hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock) -> None:
     mock_api.get_unit_config.side_effect = FritzConnectionError("unreachable")
     with pytest.raises(HomeAssistantError) as excinfo:

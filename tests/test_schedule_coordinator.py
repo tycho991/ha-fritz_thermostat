@@ -1,13 +1,15 @@
 """Tests for the schedule coordinator and the diagnostics."""
 
-from datetime import datetime
+import copy
+from datetime import datetime, timedelta
+import logging
 from typing import Any
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
@@ -17,7 +19,7 @@ from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, Fr
 from custom_components.fritzbox_thermostat_presets.const import DOMAIN, SCHEDULE_UPDATE_INTERVAL
 from custom_components.fritzbox_thermostat_presets.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import GROUP_UID, UID, load_unit_config
+from .conftest import GROUP_UID, THERMOSTAT, UID, load_unit_config
 
 COMFORT = "number.living_room_comfort_temperature"
 WEEKLY = load_unit_config()["timer"]["weekly"]
@@ -67,6 +69,106 @@ async def test_keeps_last_timer_on_error(
 
     assert schedule.data == {UID: load_unit_config()}
     assert schedule.last_update_success
+
+
+SECOND_UID = "12345 0000002-1"
+
+
+async def setup_two_thermostats(
+    hass: HomeAssistant, mock_api: AsyncMock, entry: MockConfigEntry
+) -> dict[str, dict[str, Any]]:
+    """Living room (UID) and bathroom (SECOND_UID); returns the unit configurations the box answers with."""
+    second = {**copy.deepcopy(THERMOSTAT), "UID": SECOND_UID, "ain": "12345 0000002", "name": "Bathroom"}
+    configs = {UID: load_unit_config(), SECOND_UID: {**load_unit_config(), "UID": SECOND_UID}}
+    mock_api.get_units.side_effect = lambda: [THERMOSTAT, second]
+    mock_api.get_unit_config.side_effect = lambda uid: copy.deepcopy(configs[uid])
+    await setup_integration(hass, entry)
+    return configs
+
+
+def fail_for_living_room(mock_api: AsyncMock, configs: dict[str, dict[str, Any]]) -> None:
+    async def read(uid: str) -> dict[str, Any]:
+        if uid == UID:
+            raise FritzConnectionError("GET configuration/units/x returned no JSON (HTTP 200)")
+        return copy.deepcopy(configs[uid])
+
+    mock_api.get_unit_config.side_effect = read
+
+
+async def test_unreadable_response_of_one_thermostat_keeps_only_its_data(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    second_uid = SECOND_UID
+    configs = await setup_two_thermostats(hass, mock_api, config_entry)
+    schedule = config_entry.runtime_data.schedule
+    old_first = copy.deepcopy(schedule.data[UID])
+
+    # The first thermostat answers with a page instead of JSON, the second has a new plan
+    configs[second_uid]["timer"] = {"timerMode": "weekly", "weekly": NEW_WEEKLY}
+
+    fail_for_living_room(mock_api, configs)
+    await schedule.async_refresh()
+
+    assert schedule.last_update_success
+    assert schedule.data[UID] == old_first
+    assert schedule.data[second_uid]["timer"]["weekly"] == NEW_WEEKLY
+
+
+async def test_schedule_expires_per_thermostat_after_25_minutes(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    configs = await setup_two_thermostats(hass, mock_api, config_entry)
+    schedule = config_entry.runtime_data.schedule
+    living_room, bathroom = "sensor.living_room_schedule", "sensor.bathroom_schedule"
+    fail_for_living_room(mock_api, configs)
+
+    freezer.tick(timedelta(minutes=20))
+    await schedule.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(living_room).state != STATE_UNAVAILABLE
+    assert UID in schedule.data
+
+    freezer.tick(timedelta(minutes=10))
+    await schedule.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(living_room).state == STATE_UNAVAILABLE
+    assert hass.states.get("switch.living_room_schedule_active").state == STATE_UNAVAILABLE
+    assert hass.states.get(bathroom).state != STATE_UNAVAILABLE
+    assert UID not in schedule.data
+
+    # The box answers again
+    mock_api.get_unit_config.side_effect = lambda uid: copy.deepcopy(configs[uid])
+    freezer.tick(timedelta(minutes=10))
+    await schedule.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(living_room).state != STATE_UNAVAILABLE
+    assert hass.states.get("switch.living_room_schedule_active").state != STATE_UNAVAILABLE
+
+
+async def test_outage_of_the_schedule_is_logged_once(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    configs = await setup_two_thermostats(hass, mock_api, config_entry)
+    schedule = config_entry.runtime_data.schedule
+    caplog.clear()
+    caplog.set_level(logging.DEBUG)
+    fail_for_living_room(mock_api, configs)
+
+    for _ in range(5):
+        freezer.tick(timedelta(minutes=1))
+        await schedule.async_refresh()
+    mock_api.get_unit_config.side_effect = lambda uid: copy.deepcopy(configs[uid])
+    await schedule.async_refresh()
+
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "timer" in r.getMessage()]
+    recoveries = [r for r in caplog.records if r.levelno == logging.INFO and "can be read again" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "Living room" in warnings[0].getMessage()
+    assert len(recoveries) == 1
 
 
 async def test_setup_works_without_timer_data(

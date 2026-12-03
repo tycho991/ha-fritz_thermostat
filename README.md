@@ -488,6 +488,16 @@ can be removed with **Delete** on its device page.
 | Value is shown in Home Assistant but the thermostat display hasn't changed yet | The Fritzbox sends the new value with the next radio contact of the thermostat, which can take a few minutes. |
 | Thermostat shows up twice | This integration creates its own devices, separate from the built-in AVM FRITZ!SmartHome integration. |
 
+### When the Fritzbox does not answer
+
+Short outages (a restart of the Fritzbox, a firmware update, a lost connection) are not visible: the
+entities keep their last values. They become **unavailable** if the Fritzbox has not answered
+for more than 10 minutes (comfort and eco temperature, *Holiday active*) or 25 minutes (schedule,
+*Schedule active*, holiday temperature, per thermostat), so that automations do not rely on old
+values. They come back with the first answer of the Fritzbox. The log has one warning at the start
+of an outage and one message at its end. Requests to the Fritzbox are sent one after another, so
+a session that expired is renewed once.
+
 ### Debug logging
 
 ```yaml

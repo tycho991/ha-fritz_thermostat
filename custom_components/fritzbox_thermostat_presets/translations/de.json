@@ -156,7 +156,7 @@
       "message": "Der Urlaub von {start} bis {end} dauert ein Jahr oder länger. Die Fritzbox speichert Urlaube ohne Jahreszahl."
     },
     "holiday_too_far": {
-      "message": "Der Urlaub beginnt mehr als ein Jahr in der Zukunft ({start}). Die Fritzbox speichert Urlaube ohne Jahreszahl."
+      "message": "Der Urlaub endet mehr als ein Jahr in der Zukunft ({end}). Die Fritzbox speichert Urlaube ohne Jahreszahl und würde ihn schon vorher ausführen."
     },
     "holiday_invalid_temperature": {
       "message": "Ungültige Urlaubstemperatur {temperature} °C: erlaubt sind 8 bis 28 °C in 0,5er-Schritten."
@@ -243,7 +243,7 @@
       "fields": {
         "start": {
           "name": "Beginn",
-          "description": "Nur Zeiträume löschen, die an diesem Tag beginnen."
+          "description": "Nur Zeiträume löschen, die an diesem Tag beginnen. Mit Uhrzeit (z. B. 2027-02-10 08:00:00) nur den Zeitraum, der genau dann beginnt."
         }
       }
     }

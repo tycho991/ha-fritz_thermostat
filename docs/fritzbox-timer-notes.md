@@ -170,6 +170,21 @@ reconnected. The states of all entities of the integration were read every minut
 No reauthentication was started and no "invalid authentication" or "unexpected error" appeared.
 The 25-minute limit of the schedule entities is covered by the unit tests only.
 
+### Real test of removing one of two periods of a day (ha-dev, change `fix-holiday-edge-cases`)
+
+On 2026-12-03 against one FRITZ!DECT 301 without holiday periods. Periods and the result were read
+from the states of the integration after each step; the box was not queried separately. Both periods
+lie in the future, so the thermostat did not heat differently at any time.
+
+| Step | Result |
+|---|---|
+| `set_holiday` 2027-02-10 08:00 – 10:00 with 16 °C, then 2027-02-10 12:00 – 2027-02-13 00:00 | Both accepted; *Holiday active* off, the attribute lists both periods |
+| *Remove* on the first period in the card, confirmed | The card sent `clear_holidays` with `start: 2027-02-10 08:00:00`; only the period from 12:00 stayed |
+| `clear_holidays` without `start` | No periods left, *Holiday active* off |
+
+The thermostat has no holiday periods again; the box drops the temperature without periods, only the
+integration remembers 16 °C. The test dashboard was deleted afterwards.
+
 ### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
 
 The groups had already been deleted on the box (see [Groups](#groups)), so the old group devices

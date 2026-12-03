@@ -32,6 +32,8 @@ CHRISTMAS = {"startTime": 510240, "endTime": 4320}  # 20 Dec 08:00 – 4 Jan 00:
 FEBRUARY = {"startTime": 57600, "endTime": 61920}  # 10 Feb 00:00 – 13 Feb 00:00
 # 25 Nov 00:00 – 3 Dec 00:00, running on 29 Nov
 RUNNING = {"startTime": 473760, "endTime": 485280}
+MARCH = {"startTime": 86400, "endTime": 89280}  # 1 Mar – 3 Mar 00:00
+APRIL = {"startTime": 131040, "endTime": 133920}  # 1 Apr – 3 Apr 00:00
 SUMMER = {"enabled": True, "startTime": 218880, "endTime": 349920}
 
 
@@ -291,6 +293,43 @@ async def test_clear_one_period(hass: HomeAssistant, box: FakeBox, config_entry:
     assert box.periods[UID] == [CHRISTMAS]
 
 
+async def test_clear_exact_start_keeps_the_other_period_of_the_day(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry
+) -> None:
+    morning = {"startTime": 510240, "endTime": 510360}  # 20 Dec 08:00 – 10:00
+    evening = {"startTime": 510480, "endTime": 4320}  # 20 Dec 12:00 – 4 Jan 00:00
+    box.set(UID, [morning, evening])
+    await reload_box(hass, config_entry)
+
+    await call(hass, "clear_holidays", {"device_id": device_id(hass, UID), "start": "2026-12-20 08:00:00"})
+    assert box.periods[UID] == [evening]
+
+
+async def test_clear_date_removes_all_periods_of_the_day(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry
+) -> None:
+    morning = {"startTime": 510240, "endTime": 510360}
+    evening = {"startTime": 510480, "endTime": 4320}
+    box.set(UID, [morning, evening, FEBRUARY])
+    await reload_box(hass, config_entry)
+
+    await call(hass, "clear_holidays", {"device_id": device_id(hass, UID), "start": "2026-12-20"})
+    assert box.periods[UID] == [FEBRUARY]
+
+
+async def test_clear_exact_start_without_match_names_date_and_time(
+    hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    box.set(UID, [CHRISTMAS])
+    await reload_box(hass, config_entry)
+
+    with pytest.raises(ServiceValidationError) as excinfo:
+        await call(hass, "clear_holidays", {"device_id": device_id(hass, UID), "start": "2026-12-20 09:00:00"})
+    assert excinfo.value.translation_key == "holiday_no_period_on"
+    assert excinfo.value.translation_placeholders == {"date": "2026-12-20 09:00"}
+    mock_api.set_holiday_periods.assert_not_awaited()
+
+
 async def test_clear_no_matching_period(
     hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock, config_entry: MockConfigEntry
 ) -> None:
@@ -301,6 +340,72 @@ async def test_clear_no_matching_period(
         await call(hass, "clear_holidays", {"device_id": device_id(hass, UID), "start": "2027-02-10"})
     assert excinfo.value.translation_key == "holiday_no_period_on"
     assert excinfo.value.translation_placeholders == {"date": "2027-02-10"}
+    mock_api.set_holiday_periods.assert_not_awaited()
+
+
+# --- Ended periods -------------------------------------------------------------------------------
+
+
+async def end_running_period(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory, others: list
+) -> None:
+    """RUNNING is remembered with its year, then ends before the next refresh of the integration."""
+    box.set(UID, [RUNNING, *others])
+    await reload_box(hass, config_entry)
+    freezer.move_to(berlin(2026, 12, 3, 0, 5))
+
+
+async def test_ended_period_does_not_count_for_the_limit(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await end_running_period(hass, box, config_entry, freezer, [FEBRUARY, MARCH, APRIL])
+
+    await call(
+        hass,
+        "set_holiday",
+        {"device_id": device_id(hass, UID), "start": "2026-12-20 08:00:00", "end": "2027-01-04 00:00:00"},
+    )
+
+    assert box.periods[UID] == [CHRISTMAS, FEBRUARY, MARCH, APRIL]
+
+
+async def test_same_days_next_year_are_remembered_with_the_new_year(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await end_running_period(hass, box, config_entry, freezer, [])
+
+    await call(
+        hass,
+        "set_holiday",
+        {"device_id": device_id(hass, UID), "start": "2027-11-25 00:00:00", "end": "2027-12-03 00:00:00"},
+    )
+
+    assert box.periods[UID] == [RUNNING]
+    (remembered,) = config_entry.runtime_data.schedule.periods[UID]
+    assert (remembered.start.year, remembered.end.year) == (2027, 2027)
+
+
+async def test_clear_all_also_removes_ended_periods(
+    hass: HomeAssistant, box: FakeBox, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await end_running_period(hass, box, config_entry, freezer, [FEBRUARY])
+
+    await call(hass, "clear_holidays", {"device_id": device_id(hass, UID)})
+
+    assert box.periods[UID] == []
+
+
+async def test_end_absence_writes_nothing_for_an_ended_period(
+    hass: HomeAssistant,
+    box: FakeBox,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await end_running_period(hass, box, config_entry, freezer, [])
+
+    await call(hass, "end_absence", {"device_id": device_id(hass, UID)})
+
     mock_api.set_holiday_periods.assert_not_awaited()
 
 

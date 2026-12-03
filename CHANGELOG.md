@@ -14,6 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   answer, a broken login challenge) counts as a connection problem. It no longer aborts the whole
   poll or an action: the other thermostats are read and written, and the message names the thermostat.
   Setup shows *Failed to connect* instead of *Unexpected error*.
+- A holiday that ends more than a year ahead is refused, also if it starts less than a year ahead
+  (for example 1–10 December of next year, set on 2 December). The Fritzbox stores holidays without
+  a year and would have run it at once this year. The message now names the end. **Holidays created
+  this way with an earlier version stay on the Fritzbox:** the binary sensor *Holiday active* is on
+  although the period only begins next year. Delete the period with `clear_holidays` (or on the
+  Fritzbox) and set it again later.
+- *Remove* in the thermostat card deletes only the period you confirmed. Before, it also deleted
+  every other period that started on the same day.
+- Ended holiday periods no longer block new ones: they do not count towards the limit of four
+  periods or for overlaps, and the write drops them. Setting the same days again for next year
+  works right after the old period ended.
 
 ### Changed
 
@@ -24,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   frozen value now see `unavailable`.
 - An outage is logged once as a warning, with a message when it ends, instead of a warning with every
   poll.
+- `clear_holidays` takes a `start` with a time (`2027-02-10 08:00:00`) and then deletes only the
+  period starting exactly then. A date alone works as before and deletes all periods starting that day.
 
 ## [0.5.2] - 2026-12-01
 

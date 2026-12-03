@@ -21,7 +21,6 @@ MINUTES_PER_DAY = 24 * 60
 MINUTES_PER_YEAR = 366 * MINUTES_PER_DAY
 MAX_PERIODS = 4
 MAX_DURATION = timedelta(days=365)
-MAX_LEAD_TIME = timedelta(days=365)
 
 _REFERENCE = date(2000, 1, 1)  # a leap year
 
@@ -168,8 +167,9 @@ def validate_period(start: datetime, end: datetime, now: datetime) -> None:
         raise HolidayError("holiday_end_before_start", start=_format(start), end=_format(end))
     if end - start >= MAX_DURATION:
         raise HolidayError("holiday_too_long", start=_format(start), end=_format(end))
-    if start - now > MAX_LEAD_TIME:
-        raise HolidayError("holiday_too_far", start=_format(start))
+    # The box has no year: it runs the occurrence a year earlier as soon as that has not ended yet
+    if from_year_minutes(year_minutes(end, end.tzinfo), end.year - 1, end.tzinfo) > now:
+        raise HolidayError("holiday_too_far", end=_format(end))
 
 
 def validate_temperature(celsius: float, minimum: float, maximum: float, step: float) -> None:
@@ -226,3 +226,13 @@ def without(periods: Iterable[Period], removed: Iterable[Period]) -> list[Period
 
 def starting_on(periods: Iterable[Period], day: date) -> list[Period]:
     return [period for period in periods if period.start.date() == day]
+
+
+def starting_at(periods: Iterable[Period], moment: datetime) -> list[Period]:
+    """Periods starting at exactly ``moment``: same wall clock minute and year, without the DST fold."""
+    wanted = moment.replace(second=0, microsecond=0)
+    return [
+        period
+        for period in periods
+        if period.start.replace(tzinfo=None) == wanted.astimezone(period.start.tzinfo).replace(tzinfo=None)
+    ]

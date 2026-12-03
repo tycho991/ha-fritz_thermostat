@@ -208,11 +208,15 @@ Die Karte MUST einen Urlaub mit Beginn und Ende hinzufügen können, jeweils Dat
 - **THEN** ruft die Karte `set_holiday` einmal mit allen Zeitplan-Sensoren der Karte als Ziel auf
 
 ### Requirement: Urlaub entfernen
-Jeder Zeitraum der Liste MUST sich entfernen lassen. Die Karte MUST dafür `clear_holidays` mit dem Datum seines Beginns für den gewählten Raum aufrufen, nach einer Bestätigung in der Karte.
+Jeder Zeitraum der Liste MUST sich entfernen lassen. Die Karte MUST dafür `clear_holidays` mit Datum und Uhrzeit seines Beginns für den gewählten Raum aufrufen, nach einer Bestätigung in der Karte. Andere Zeiträume MUST erhalten bleiben, auch wenn sie am selben Tag beginnen.
 
 #### Scenario: Zeitraum entfernen
 - **WHEN** beim Zeitraum ab 20.12. 08:00 „Entfernen“ gewählt und bestätigt wird
-- **THEN** ruft die Karte `clear_holidays` mit `start: 2026-12-20` für den Raum auf
+- **THEN** ruft die Karte `clear_holidays` mit `start: 2026-12-20 08:00:00` für den Raum auf
+
+#### Scenario: Zwei Zeiträume am selben Tag
+- **WHEN** Zeiträume am 20.12. 08:00–12:00 und vom 20.12. 18:00 bis 03.01. 00:00 bestehen und nur der erste entfernt wird
+- **THEN** bleibt der Zeitraum ab 20.12. 18:00 in der Liste
 
 ### Requirement: Abwesenheit starten und beenden
 Läuft kein Urlaub, MUST die Karte „Jetzt abwesend bis …“ mit Datum und voller Stunde anbieten und dafür `start_absence` aufrufen. Läuft ein Urlaub, MUST sie stattdessen „Abwesenheit beenden“ anbieten und dafür `end_absence` aufrufen. Beides MUST sich auf alle Räume der Karte anwenden lassen.
@@ -297,3 +301,21 @@ Verknüpft MUST jede Änderung für alle Räume gelten:
 #### Scenario: Zeitplan ausschalten
 - **WHEN** der gezeigte Raum seinen Zeitplan aktiv hat und *Zeitplan aktiv* angetippt wird
 - **THEN** werden die Schalter *Zeitplan aktiv* beider Räume ausgeschaltet
+
+### Requirement: Gespeicherter Plan trifft ein
+Nach erfolgreichem Speichern MUST die Karte die Leiste *Speichern*/*Verwerfen* entfernen, sobald der Sensor den gespeicherten Plan zeigt. Pläne MUST dabei als gleich gelten, wenn sie dieselben Komfort-Zeiträume ergeben. Andere Änderungen am Sensor, etwa ein Phasenwechsel oder ein nicht verfügbarer Zustand, MUST nicht als eingetroffener Plan gelten.
+
+#### Scenario: Berührende Blöcke
+- **WHEN** der gespeicherte Plan 08:00–18:00 enthält, der Nutzer daraus 08:00–12:00 und 12:00–18:00 macht und speichert
+- **THEN** zeigt die Karte nach dem Speichern 08:00–18:00 ohne ausstehende Änderungen
+
+#### Scenario: Phasenwechsel nach dem Speichern
+- **WHEN** der Plan gespeichert ist, der neue Plan noch nicht eingetroffen ist und der Sensor nur die Phase wechselt
+- **THEN** behält die Karte den bearbeiteten Plan
+
+### Requirement: Änderungen nach dem Speichern
+Ändert der Nutzer den Plan nach dem Speichern, bevor der gespeicherte Plan eintrifft, MUST die Karte diese Änderungen behalten. Der eingetroffene Plan MUST dabei als neuer Ausgangsstand gelten, ohne Hinweis auf eine Änderung von außen.
+
+#### Scenario: Weiter bearbeiten
+- **WHEN** der Montag gespeichert wurde, der Nutzer gleich danach den Dienstag ändert und dann der gespeicherte Plan eintrifft
+- **THEN** zeigt das Raster weiter den geänderten Dienstag, *Speichern* und *Verwerfen* sind verfügbar, und kein Hinweis auf eine Änderung von außen erscheint

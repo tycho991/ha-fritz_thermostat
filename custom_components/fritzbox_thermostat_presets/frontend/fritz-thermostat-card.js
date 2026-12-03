@@ -346,7 +346,7 @@ class FritzThermostatCard extends HTMLElement {
     this._roomId = null;
     this._tab = "schedule";
     this._drafts = new Map(); // room id -> {days, base}
-    this._awaitingSave = new Map(); // room id -> state object of the sensor before saving
+    this._awaitingSave = new Map(); // room id -> {before, saved}: plans (blocks) of the sensor before saving and sent
     this._selected = null; // {day, index}
     this._copy = null; // {from, targets: Set}
     this._saveTargets = new Set();
@@ -565,13 +565,21 @@ class FritzThermostatCard extends HTMLElement {
 
   _syncDrafts() {
     for (const room of this._rooms) {
-      const sensor = this._state("schedule", room);
-      const before = this._awaitingSave.get(room.id);
-      if (before !== undefined && sensor !== before) {
-        // The saved plan has arrived
-        this._awaitingSave.delete(room.id);
-        this._drafts.delete(room.id);
-        continue;
+      const waiting = this._awaitingSave.get(room.id);
+      if (waiting) {
+        const schedule = this._currentSchedule(room);
+        const draft = this._drafts.get(room.id);
+        const verdict = model.afterSave({
+          ...waiting,
+          current: schedule ? model.fromSchedule(schedule) : null,
+          draft: draft?.days ?? null,
+        });
+        if (verdict !== "wait") {
+          // The saved plan has arrived: forget the save; edits made since then stay on the new base
+          this._awaitingSave.delete(room.id);
+          if (verdict === "drop") this._drafts.delete(room.id);
+          else draft.base = JSON.stringify(schedule);
+        }
       }
       const draft = this._drafts.get(room.id);
       if (draft && model.sameDays(draft.days, model.fromSchedule(this._currentSchedule(room)))) {
@@ -1272,14 +1280,14 @@ class FritzThermostatCard extends HTMLElement {
     const ids = this._linked
       ? this._rooms.map((room) => room.id)
       : [this._roomId, ...[...this._saveTargets].filter((id) => this._rooms.some((room) => room.id === id))];
-    const before = new Map(ids.map((id) => [id, this._hass.states[id]]));
     const roomId = this._roomId;
+    const waiting = { before: model.fromSchedule(this._currentSchedule()), saved: model.cloneDays(draft.days) };
     const ok = await this._call(DOMAIN, "set_schedule", { schedule: model.toSchedule(draft.days) }, { entity_id: ids });
     if (ok) {
       this._selected = null;
       this._saveTargets = new Set();
-      if (this._hass.states[roomId] !== before.get(roomId)) this._drafts.delete(roomId);
-      else this._awaitingSave.set(roomId, before.get(roomId));
+      this._awaitingSave.set(roomId, waiting);
+      this._syncDrafts(); // the plan may have arrived while the action ran
       this._render();
     }
   }

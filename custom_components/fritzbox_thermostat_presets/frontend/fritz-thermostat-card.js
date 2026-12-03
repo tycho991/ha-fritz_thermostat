@@ -1118,8 +1118,10 @@ class FritzThermostatCard extends HTMLElement {
         const entity = rooms
           .filter((room) => model.parsePeriods(this._state("holiday", room)?.attributes?.periods).some((p) => p.start === start))
           .map((room) => room.entities.schedule);
+        // The exact start with the time: other periods of the same day stay
+        const exactStart = model.serviceTime(model.zonedTime(start, this._timeZone));
         this._askConfirm(this._t("confirmRemoveHoliday", { period: text }), () =>
-          this._call(DOMAIN, "clear_holidays", { start: model.dateKey(start, this._timeZone) }, { entity_id: entity }),
+          this._call(DOMAIN, "clear_holidays", { start: exactStart }, { entity_id: entity }),
         );
         break;
       }

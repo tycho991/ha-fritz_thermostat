@@ -20,6 +20,7 @@ from custom_components.fritzbox_thermostat_presets.holiday import (
     from_year_minutes,
     reconcile,
     running,
+    starting_at,
     starting_on,
     to_fritz,
     validate_period,
@@ -156,6 +157,12 @@ def test_list_helpers() -> None:
     assert running([february], NOW) is None
     assert without(periods, [current]) == [february, CHRISTMAS]
     assert starting_on(periods, date(2027, 2, 10)) == [february]
+    assert starting_at(periods, at(2027, 2, 10)) == [february]
+    assert starting_at(periods, at(2026, 12, 20, 8)) == [CHRISTMAS]
+    assert starting_at(periods, at(2026, 12, 20, 9)) == []
+    assert starting_at(periods, at(2026, 12, 20, 8).replace(second=30)) == [CHRISTMAS]
+    assert starting_at(periods, at(2025, 12, 20, 8)) == []  # same wall clock time, other year
+    assert starting_at(periods, at(2026, 12, 20, 7).astimezone(ZoneInfo("UTC")).replace(hour=7)) == [CHRISTMAS]
     assert to_fritz(periods) == [current.as_fritz(), CHRISTMAS.as_fritz(), february.as_fritz()]
     assert set(to_fritz([february])[0]) == {"startTime", "endTime"}
 
@@ -185,6 +192,29 @@ def test_validate_period_accepts() -> None:
     validate_period(at(2026, 12, 20, 8), at(2027, 1, 4), NOW)
     validate_period(at(2026, 11, 29, 14), at(2026, 11, 29, 15), NOW)  # running, ends within the hour
     validate_period(at(2026, 11, 1), at(2026, 12, 1), NOW)  # started in the past
+
+
+@pytest.mark.parametrize(
+    ("now", "start", "end", "accepted"),
+    [
+        # Starts within a year, but the box would run it in December 2026 already
+        (at(2026, 12, 2, 12), at(2027, 12, 1), at(2027, 12, 10), False),
+        (at(2026, 12, 2, 12), at(2027, 12, 1), at(2027, 12, 2, 12), True),  # ends exactly one year ahead
+        (at(2026, 12, 2, 12), at(2027, 12, 1), at(2027, 12, 2, 13), False),  # one hour more
+        (at(2027, 3, 1), at(2028, 2, 25), at(2028, 2, 29), True),  # 29 February counts as 1 March
+        (at(2027, 2, 28, 23), at(2028, 2, 25), at(2028, 2, 29), False),
+        (at(2026, 12, 2, 12), at(2026, 12, 24), at(2027, 1, 2), True),  # over New Year
+        (at(2026, 12, 2, 12), at(2027, 12, 24), at(2028, 1, 2), False),
+    ],
+)
+def test_validate_period_lead_time(now: datetime, start: datetime, end: datetime, accepted: bool) -> None:
+    if accepted:
+        validate_period(start, end, now)
+        return
+    with pytest.raises(HolidayError) as excinfo:
+        validate_period(start, end, now)
+    assert excinfo.value.translation_key == "holiday_too_far"
+    assert excinfo.value.placeholders == {"end": end.strftime("%Y-%m-%d %H:%M")}
 
 
 def test_rule_order_full_hour_first() -> None:

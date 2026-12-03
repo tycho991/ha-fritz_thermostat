@@ -379,7 +379,7 @@ Thermostat für sich.
 | `set_holiday` | Fügt einen Zeitraum von `start` bis `end` hinzu, optional mit `temperature` |
 | `start_absence` | Urlaub ab der aktuellen vollen Stunde bis `until` (Zeitpunkt oder Datum); läuft schon ein Urlaub, wird stattdessen sein Ende verschoben |
 | `end_absence` | Entfernt den laufenden Zeitraum, z. B. bei früherer Rückkehr; andere Zeiträume bleiben |
-| `clear_holidays` | Löscht alle Zeiträume oder nur die, die am Datum `start` beginnen |
+| `clear_holidays` | Löscht alle Zeiträume, nur die, die am Datum `start` beginnen, oder mit Uhrzeit (`2027-02-10 08:00:00`) nur den, der genau dann beginnt |
 
 Beginn und Ende sind volle Stunden. Ein Datum ohne Uhrzeit gilt bis zum Ende dieses Tages,
 `end: "2027-01-03"` also bis 4. Januar 00:00.
@@ -419,7 +419,7 @@ Thermostats braucht eine Temperatur.
 **Prüfung vor dem Senden:** Die Aktionen lehnen ab, ohne etwas zu schreiben: einen fünften
 Zeitraum, sich überschneidende Zeiträume, einen Zeitraum im aktiven Sommerzeitraum des
 Thermostats, Beginn oder Ende nicht zur vollen Stunde, ein Ende, das nicht in der Zukunft
-liegt, Zeiträume von einem Jahr oder länger oder mit Beginn mehr als ein Jahr voraus und
+liegt, Zeiträume von einem Jahr oder länger oder mit Ende mehr als ein Jahr voraus und
 Temperaturen außerhalb von 8–28 °C oder nicht in 0,5er-Schritten. Verletzt eines von mehreren
 Zielen eine Regel, wird kein Thermostat geändert. Die vorherigen Zeiträume stehen im Log.
 

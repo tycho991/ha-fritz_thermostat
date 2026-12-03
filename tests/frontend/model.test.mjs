@@ -153,6 +153,18 @@ test("date of the start in the time zone of Home Assistant", () => {
   assert.equal(model.dateKey(Date.parse("2026-12-19T23:30:00Z"), "UTC"), "2026-12-19");
 });
 
+test("service time of a period start in the time zone of Home Assistant", () => {
+  // 08:00 in Berlin is 07:00 UTC; the day and hour are those of Berlin, not of the browser
+  const start = Date.parse("2026-12-20T07:00:00Z");
+  assert.deepEqual(model.zonedTime(start, BERLIN), { date: "2026-12-20", hour: 8, minute: 0 });
+  assert.equal(model.serviceTime(model.zonedTime(start, BERLIN)), "2026-12-20 08:00:00");
+  assert.equal(model.serviceTime(model.zonedTime(start, "UTC")), "2026-12-20 07:00:00");
+  // A period entered on the box can start at a quarter of an hour
+  assert.equal(model.serviceTime(model.zonedTime(start + 15 * 60000, BERLIN)), "2026-12-20 08:15:00");
+  // 23:30 UTC on 19 December is already 20 December in Berlin
+  assert.equal(model.serviceTime(model.zonedTime(Date.parse("2026-12-19T23:30:00Z"), BERLIN)), "2026-12-20 00:30:00");
+});
+
 test("next full hour and tomorrow across New Year", () => {
   const now = Date.parse("2026-12-31T23:20:00+01:00");
   assert.deepEqual(model.nextFullHour(now, BERLIN), { date: "2027-01-01", hour: 0 });

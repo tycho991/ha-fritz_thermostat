@@ -376,7 +376,7 @@ devices, areas or entities as target and change every thermostat on its own.
 | `set_holiday` | Adds a period from `start` to `end`, optionally with `temperature` |
 | `start_absence` | Holiday from the current full hour `until` a time or date; if a holiday is already running, its end is moved instead |
 | `end_absence` | Removes the running period, e.g. when you come back early; other periods stay |
-| `clear_holidays` | Deletes all periods, or only those starting on the date `start` |
+| `clear_holidays` | Deletes all periods, only those starting on the date `start`, or with a time (`2027-02-10 08:00:00`) only the one starting exactly then |
 
 Start and end are full hours. A date without time means until the end of that day, so
 `end: "2027-01-03"` lasts until 4 January 00:00.
@@ -416,7 +416,7 @@ needs a temperature.
 **Checks before sending:** the actions refuse, without writing anything, a fifth period,
 overlapping periods, a period overlapping an enabled summer period of the thermostat, start or
 end not on the full hour, an end that is not in the future, periods of a year or longer or
-starting more than a year ahead, and temperatures outside 8–28 °C or not in 0.5 °C steps. If
+ending more than a year ahead, and temperatures outside 8–28 °C or not in 0.5 °C steps. If
 one of several targets breaks a rule, no thermostat is changed. The previous periods are written
 to the log.
 

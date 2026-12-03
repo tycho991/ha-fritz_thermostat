@@ -278,10 +278,16 @@ export function tomorrow(now, timeZone) {
   return { date: addDays(dateKey(now, timeZone), 1), hour: 0 };
 }
 
-/** Local time for the holiday actions: "YYYY-MM-DD HH:00:00" (Home Assistant reads it in its
- * own time zone). */
-export function serviceTime({ date, hour }) {
-  return `${date} ${pad(hour)}:00:00`;
+/** Date, hour and minute of a moment in a time zone. */
+export function zonedTime(ms, timeZone) {
+  const { hour, minute } = zonedParts(ms, timeZone);
+  return { date: dateKey(ms, timeZone), hour, minute };
+}
+
+/** Local time for the holiday actions: "YYYY-MM-DD HH:MM:00" (Home Assistant reads it in its
+ * own time zone). The minute is 0 unless given. */
+export function serviceTime({ date, hour, minute = 0 }) {
+  return `${date} ${pad(hour)}:${pad(minute)}:00`;
 }
 
 /** Whether date and hour lie after a moment, compared in the time zone. */

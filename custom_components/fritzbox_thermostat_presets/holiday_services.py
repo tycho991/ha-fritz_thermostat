@@ -24,6 +24,7 @@ from .holiday import (
     end_of_day,
     localize,
     running,
+    starting_at,
     starting_on,
     to_fritz,
     validate_period,
@@ -67,7 +68,7 @@ START_ABSENCE_SCHEMA = cv.make_entity_service_schema(
     {vol.Required(ATTR_UNTIL): _moment, vol.Optional(ATTR_TEMPERATURE): vol.Coerce(float)}
 )
 END_ABSENCE_SCHEMA = cv.make_entity_service_schema({})
-CLEAR_HOLIDAYS_SCHEMA = cv.make_entity_service_schema({vol.Optional(ATTR_START): cv.date})
+CLEAR_HOLIDAYS_SCHEMA = cv.make_entity_service_schema({vol.Optional(ATTR_START): _moment})
 
 
 @dataclass
@@ -154,6 +155,9 @@ async def _async_change(hass: HomeAssistant, call: ServiceCall, planner: Planner
                     change = planner(schedule.periods_from_config(thermostat.uid, config), now)
                     if change is None:
                         continue
+                    # Ended periods are dropped by this write; they do not count for the rules. Filtered by
+                    # has_ended, not by without(): a new period can have the same year minutes as an ended one
+                    change = Change([period for period in change.periods if not period.has_ended(now)])
                     thermostat_interface = config.get("interfaces", {}).get("thermostatInterface", {})
                     validate_periods(change.periods, thermostat_interface.get("summerPeriod"))
                     send = _temperature_to_send(thermostat, config, change, temperature)
@@ -248,18 +252,25 @@ def async_setup_holiday_services(hass: HomeAssistant) -> None:
         await _async_change(hass, call, plan, None)
 
     async def clear_holidays(call: ServiceCall) -> None:
-        day: date | None = call.data.get(ATTR_START)
+        # A date removes the periods starting on that day, a date with time only the one starting then
+        start: date | datetime | None = call.data.get(ATTR_START)
+        exact = _aware(start) if isinstance(start, datetime) else None
 
         def plan(periods: list[Period], now: datetime) -> Change | None:
-            removed = periods if day is None else starting_on(periods, day)
+            if exact is not None:
+                removed = starting_at(periods, exact)
+            elif start is not None:
+                removed = starting_on(periods, start)
+            else:
+                removed = periods
             return Change(without(periods, removed)) if removed else None
 
         changed = await _async_change(hass, call, plan, None)
-        if day is not None and not changed:
+        if start is not None and not changed:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="holiday_no_period_on",
-                translation_placeholders={"date": day.isoformat()},
+                translation_placeholders={"date": exact.strftime("%Y-%m-%d %H:%M") if exact else start.isoformat()},
             )
 
     hass.services.async_register(DOMAIN, SERVICE_SET_HOLIDAY, set_holiday, schema=SET_HOLIDAY_SCHEMA)

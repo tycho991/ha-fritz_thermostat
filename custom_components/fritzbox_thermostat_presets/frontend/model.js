@@ -88,6 +88,48 @@ export function sameDays(a, b) {
   return JSON.stringify(toSchedule(a)) === JSON.stringify(toSchedule(b));
 }
 
+/** The comfort periods of a plan as week minutes: sorted, touching blocks joined, also across
+ * Sunday midnight. A comfort period around the whole week is [0, MINUTES_PER_WEEK]. */
+function comfortPeriods(days) {
+  const pieces = [];
+  days.forEach((blocks, index) => {
+    for (const [start, end] of blocks || []) pieces.push([start + index * MINUTES_PER_DAY, end + index * MINUTES_PER_DAY]);
+  });
+  pieces.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const periods = [];
+  for (const [start, end] of pieces) {
+    const last = periods[periods.length - 1];
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else periods.push([start, end]);
+  }
+  if (periods.length > 1 && periods[0][0] === 0 && periods[periods.length - 1][1] === MINUTES_PER_WEEK) {
+    const first = periods.shift();
+    periods[periods.length - 1][1] = MINUTES_PER_WEEK + first[1];
+  }
+  return periods;
+}
+
+/** Whether two plans give the same comfort periods. The Fritzbox joins touching blocks, so
+ * 08:00-12:00 + 12:00-18:00 and 08:00-18:00 are the same plan. `sameDays` compares the blocks
+ * literally and is the right one while editing. */
+export function samePlan(a, b) {
+  return JSON.stringify(comfortPeriods(a)) === JSON.stringify(comfortPeriods(b));
+}
+
+/** What to do with the draft of a room after it was saved and before the saved plan has arrived
+ * in the sensor. All plans are in the block format of `fromSchedule`:
+ * - before: the plan of the sensor before saving, saved: the plan that was sent,
+ * - current: the plan of the sensor now, or null if it has none (unavailable),
+ * - draft: the plan being edited now, or null.
+ * Returns "wait" (not arrived yet), "drop" (arrived, nothing was edited since) or "rebase"
+ * (arrived, the user kept editing: keep the draft, the arrived plan is its new base). */
+export function afterSave({ before, saved, current, draft }) {
+  if (!current) return "wait";
+  if (samePlan(current, before) && !samePlan(saved, before)) return "wait";
+  if (!draft || sameDays(draft, saved)) return "drop";
+  return "rebase";
+}
+
 export function snap(minutes) {
   return Math.round(minutes / GRID) * GRID;
 }

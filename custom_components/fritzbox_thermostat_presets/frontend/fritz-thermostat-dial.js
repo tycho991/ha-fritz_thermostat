@@ -230,6 +230,12 @@ class FritzThermostatDial extends HTMLElement {
     return { entity: avmClimates(hass)[0] || "" };
   }
 
+  disconnectedCallback() {
+    // A dialog that is still open when the view goes away keeps its `open` state, but is no longer
+    // modal: the icon would do nothing after the return. Closing keeps the unsaved changes (_closed).
+    if (this._dialog.open) this._dialog.close();
+  }
+
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (typeof config.entity !== "string") throw new Error("entity (a climate entity of FRITZ!SmartHome) is required");
@@ -414,6 +420,8 @@ class FritzThermostatDial extends HTMLElement {
     const sensors = this._match.entities;
     if (!sensors.length || this._dialog.open) return;
     if (!customElements.get(SCHEDULE_CARD)) await customElements.whenDefined(SCHEDULE_CARD);
+    // Waiting for the card definition can outlast the view: showModal() throws without a document
+    if (!this.isConnected) return;
     // Several sensors (a group): one plan and one set of values for all of them
     const config = { entities: [...sensors] };
     if (sensors.length > 1) {
@@ -440,7 +448,8 @@ class FritzThermostatDial extends HTMLElement {
   _closed() {
     this._unsaved = !!this._editor?.hasUnsavedChanges;
     this._renderButton();
-    this._button.focus();
+    // Not after leaving the view: the focus would jump to the icon once the view is back
+    if (this.isConnected) this._button.focus();
   }
 }
 

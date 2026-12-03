@@ -280,3 +280,27 @@ subscription to `call_service` events confirmed that none arrived.
 - [christoh/FroniusMonitor](https://github.com/christoh/FroniusMonitor): notes on the
   FRITZ!Box REST API
 - [elebree/fritzgate](https://github.com/elebree/fritzgate): `fritz_thermostat.cpp`
+
+### Check of the two card fixes (headless Chrome, change `fix-card-edge-cases`)
+
+On 2026-12-03 with the real files of both cards loaded into a static page in headless Chrome
+(Playwright) with a simulated `hass`: the sensor states were set by the test and every service call
+was recorded, not sent. No Home Assistant and no box were involved.
+
+Leaving the view with the dial dialog open, before the fix: the dialog was open and modal, then the
+whole view was removed from the document and put back. The `<dialog>` kept its `open` attribute
+but was no longer modal (`:modal` false), so a tap on the calendar icon did nothing (`_open` returns
+while `open` is set). The error from the review reproduces.
+
+| Check (after the fix) | Result |
+|---|---|
+| View removed with the dialog open | The dialog is closed; the icon shows the dot for the moved block |
+| View back, tap on the icon | The dialog opens modal and shows the moved block |
+| ✕, Escape, tap next to the dialog | Closed, focus on the icon (1280 px). At 360 px the dialog fills the screen: no area next to it |
+| `_open()` on a card that is not in the document | Returns without an error and without opening |
+| Saving: blocks 08:00–12:00 and 12:00–18:00 against the plan 08:00–18:00 | The bar *Save*/*Discard* is gone right after saving |
+| Saving, then only the phase of the sensor changes | The edited plan stays, *Save* stays; the bar goes when the saved plan arrives |
+| Saving Monday, editing Tuesday, then the saved plan arrives | Tuesday and the bar stay, no hint of a change from outside |
+| Normal saving | The bar goes when the saved plan arrives |
+
+No error in the browser console in any of the runs.

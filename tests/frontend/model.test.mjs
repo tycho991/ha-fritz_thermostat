@@ -58,6 +58,69 @@ test("sameDays ignores order", () => {
   assert.ok(!model.sameDays([[[0, 30]], [], [], [], [], [], []], empty()));
 });
 
+const week = (patch) => model.WEEKDAYS.map((_, index) => patch[index] || []);
+
+test("samePlan joins touching blocks", () => {
+  const joined = week({ 0: [[at(8), at(18)]] });
+  const split = week({ 0: [[at(8), at(12)], [at(12), at(18)]] });
+  assert.ok(model.samePlan(joined, split));
+  assert.ok(!model.sameDays(joined, split)); // while editing the blocks stay as they are
+  assert.ok(!model.samePlan(joined, week({ 0: [[at(8), at(17)]] })));
+  assert.ok(!model.samePlan(joined, week({ 1: [[at(8), at(18)]] })));
+});
+
+test("samePlan joins across Sunday midnight", () => {
+  const split = week({ 0: [[0, at(6)]], 6: [[at(22), 1440]] });
+  assert.ok(model.samePlan(split, week({ 0: [[0, at(6)]], 6: [[at(22), 1440]] })));
+  assert.ok(!model.samePlan(split, week({ 0: [[0, at(6)]], 6: [[at(21), 1440]] })));
+  // The joined period gives the same plan whichever side the blocks lie on
+  assert.ok(model.samePlan(week({ 0: [[0, at(6)], [at(8), at(9)]], 6: [[at(22), 1440]] }), week({ 0: [[0, at(6)], [at(8), at(9)]], 6: [[at(22), 1440]] })));
+  assert.ok(!model.samePlan(week({ 0: [[0, at(6)]], 6: [[at(22), 1440]] }), week({ 0: [[at(1), at(6)]], 6: [[at(22), 1440]] })));
+});
+
+test("samePlan of permanent comfort", () => {
+  const whole = model.WEEKDAYS.map(() => [[0, 1440]]);
+  const cut = model.WEEKDAYS.map(() => [[0, at(12)], [at(12), 1440]]);
+  assert.ok(model.samePlan(whole, cut));
+  assert.ok(!model.samePlan(whole, week({ 0: [[0, 1440]] })));
+});
+
+// --- After saving (spec: Gespeicherter Plan trifft ein, Änderungen nach dem Speichern) --------
+
+const BEFORE = week({ 0: [[at(8), at(18)]] });
+const SAVED = week({ 0: [[at(8), at(12)], [at(12), at(18)], [at(19), at(20)]] }); // touching blocks plus one more
+const ARRIVED = week({ 0: [[at(8), at(18)], [at(19), at(20)]] }); // the box joined the touching blocks
+
+test("afterSave waits while the sensor is unavailable or still shows the old plan", () => {
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: null, draft: SAVED }), "wait");
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: BEFORE, draft: SAVED }), "wait");
+  // An old plan written differently is still the old plan
+  const written = week({ 0: [[at(8), at(10)], [at(10), at(18)]] });
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: written, draft: SAVED }), "wait");
+});
+
+test("afterSave drops the draft when the saved plan arrives, joined blocks included", () => {
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: ARRIVED, draft: SAVED }), "drop");
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: SAVED, draft: SAVED }), "drop");
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: ARRIVED, draft: null }), "drop");
+});
+
+test("afterSave keeps what was edited after saving", () => {
+  const edited = week({ 0: [[at(8), at(12)], [at(12), at(18)], [at(19), at(20)]], 1: [[at(6), at(7)]] });
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: ARRIVED, draft: edited }), "rebase");
+});
+
+test("afterSave takes a third plan (change from outside) as arrived", () => {
+  const other = week({ 3: [[at(5), at(6)]] });
+  assert.equal(model.afterSave({ before: BEFORE, saved: SAVED, current: other, draft: SAVED }), "drop");
+});
+
+test("afterSave when saving changed nothing", () => {
+  // The saved plan equals the old one: it has arrived at once
+  const same = week({ 0: [[at(8), at(12)], [at(12), at(18)]] });
+  assert.equal(model.afterSave({ before: BEFORE, saved: same, current: BEFORE, draft: same }), "drop");
+});
+
 // --- Editing (spec: Blöcke bearbeiten, Tag kopieren) ----------------------------------------
 
 test("move by 37 minutes snaps to 06:30-08:30", () => {

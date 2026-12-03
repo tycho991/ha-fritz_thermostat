@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The dial card closes its dialog when you leave the view with the dialog open (for example with the
+  back button). Before, the calendar icon did nothing after you came back. Unsaved changes are kept,
+  as when closing the dialog yourself.
+- The thermostat card no longer shows *Save* and *Discard* for good after saving when the Fritzbox
+  joins touching blocks (08:00–12:00 and 12:00–18:00 become 08:00–18:00). Changes you make after
+  saving are kept when the saved plan arrives, and a change of phase or a short outage of the sensor
+  is no longer taken for the arrival of the saved plan.
 - The comfort and eco temperature show the new value as soon as the action returns, also when you
   change both within a few seconds. Before, the second change could show the old value for up to ten
   seconds.

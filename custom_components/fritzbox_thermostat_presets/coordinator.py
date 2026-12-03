@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -23,7 +24,7 @@ from .api import (
     groups_from_units,
     thermostats_from_units,
 )
-from .const import DOMAIN, LOGGER, SCHEDULE_UPDATE_INTERVAL, UPDATE_INTERVAL
+from .const import DOMAIN, LOGGER, MAX_AGE_PRESETS, MAX_AGE_SCHEDULE, SCHEDULE_UPDATE_INTERVAL, UPDATE_INTERVAL
 from .holiday import Period, ended, reconcile, to_fritz, without
 from .schedule import valid_weekly
 
@@ -64,6 +65,9 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
         self.api = api
         # Names of the Fritzbox groups keyed by UID; groups get no devices of their own
         self.groups: dict[str, str] = {}
+        # Time of the last successful poll, and whether an outage within the limit is being logged
+        self._last_success: datetime | None = None
+        self._outage_logged = False
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:
@@ -71,12 +75,24 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
         except FritzAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except FritzConnectionError as err:
-            if self.data:
-                LOGGER.warning("FRITZ!Box temporarily unavailable; keeping last successful thermostat data: %s", err)
+            if self.data and self._last_success and dt_util.utcnow() - self._last_success <= MAX_AGE_PRESETS:
+                log = LOGGER.debug if self._outage_logged else LOGGER.warning
+                log(
+                    "FRITZ!Box not reachable; keeping the last thermostat data for up to %d minutes: %s",
+                    MAX_AGE_PRESETS.total_seconds() // 60,
+                    err,
+                )
+                self._outage_logged = True
                 return self.data
+            # Too old to show: the entities become unavailable; the coordinator logs the outage itself
+            self._outage_logged = False
             raise UpdateFailed(str(err)) from err
         except FritzError as err:
             raise UpdateFailed(str(err)) from err
+        if self._outage_logged:
+            LOGGER.info("FRITZ!Box reachable again")
+            self._outage_logged = False
+        self._last_success = dt_util.utcnow()
         self.groups = groups_from_units(units)
         return thermostats_from_units(units)
 
@@ -102,6 +118,9 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Serializes read-modify-write of holiday periods (actions, number, cleanup)
         self.holiday_lock = asyncio.Lock()
         self._cleanup_failed: set[str] = set()
+        # Time of the last successful read per thermostat, and the thermostats of a logged outage
+        self._last_read: dict[str, datetime] = {}
+        self._unreadable: set[str] = set()
         # Devices of overview/devices keyed by device UID: product name and firmware of the thermostats
         self.devices: dict[str, dict[str, Any]] = {}
 
@@ -209,10 +228,12 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 except FritzError as err:
                     # Login problems are handled by the presets coordinator (reauth)
                     errors.append(f"{uid}: {err}")
-                    if uid in previous:
-                        LOGGER.warning("Could not load the timer of %s; keeping the last one: %s", uid, err)
-                        data[uid] = previous[uid]
+                    self._keep_or_drop(uid, previous, data, err)
                     continue
+                if uid in self._unreadable:
+                    self._unreadable.discard(uid)
+                    LOGGER.info("The timer of %s can be read again", self._name(uid))
+                self._last_read[uid] = dt_util.utcnow()
                 # Only fresh data is cleaned up: never write based on an old configuration
                 data[uid] = await self._async_delete_ended(uid, config)
         if errors and not data:
@@ -220,6 +241,30 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         await self._async_remember(data)
         await self._async_load_devices()
         return data
+
+    def _name(self, uid: str) -> str:
+        return (self.presets.data or {}).get(uid, {}).get("name", uid)
+
+    def _keep_or_drop(
+        self, uid: str, previous: dict[str, dict[str, Any]], data: dict[str, dict[str, Any]], err: FritzError
+    ) -> None:
+        """Keep the last data of a thermostat that cannot be read until it is MAX_AGE_SCHEDULE old."""
+        last = self._last_read.get(uid)
+        if uid in previous and last is not None and dt_util.utcnow() - last <= MAX_AGE_SCHEDULE:
+            log = LOGGER.debug if uid in self._unreadable else LOGGER.warning
+            log(
+                "Could not load the timer of %s; keeping the last one for up to %d minutes: %s",
+                self._name(uid),
+                MAX_AGE_SCHEDULE.total_seconds() // 60,
+                err,
+            )
+            self._unreadable.add(uid)
+            data[uid] = previous[uid]
+            return
+        # Too old to show: the thermostat is left out and its schedule entities become unavailable
+        if uid not in self._unreadable:
+            LOGGER.warning("Could not load the timer of %s: %s", self._name(uid), err)
+            self._unreadable.add(uid)
 
     # --- Model and firmware --------------------------------------------------------------
 

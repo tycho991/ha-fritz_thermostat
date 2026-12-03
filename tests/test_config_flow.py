@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, FritzConnectionError
 from custom_components.fritzbox_thermostat_presets.const import DOMAIN
@@ -46,6 +47,20 @@ async def test_user_flow_errors(
     mock_api.get_thermostats.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CONFIG)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_broken_login_challenge_is_cannot_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(
+        "http://fritz.box/login_sid.lua?version=2",
+        text="<SessionInfo><SID>0000000000000000</SID><Challenge>2$10000</Challenge></SessionInfo>",
+    )
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], CONFIG)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
 
 
 async def test_already_configured(hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry) -> None:

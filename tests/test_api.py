@@ -1,5 +1,7 @@
 """Tests for the API client."""
 
+import asyncio
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
@@ -356,3 +358,137 @@ async def test_set_holiday_periods_box_error(hass: HomeAssistant, aioclient_mock
     assert describe_error(excinfo.value) == (
         "HTTP 400: item conflict: 'holidayPeriod #1' and 'holidayPeriod #2' are overlapping (holidayPeriods)"
     )
+
+
+# --- Session handling and unreadable responses ---------------------------------------------------
+
+
+class _Response:
+    def __init__(self, status: int, text: str) -> None:
+        self.status = status
+        self._text = text
+
+    async def text(self) -> str:
+        return self._text
+
+    async def __aenter__(self) -> "_Response":
+        await asyncio.sleep(0)  # a real request gives other tasks a chance to run
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+
+class FakeBoxSession:
+    """Like the box: a request with an unknown SID ends all sessions of the user (HTTP 400, code 3001)."""
+
+    def __init__(self) -> None:
+        self.valid: set[str] = set()
+        self.logins = 0
+
+    def get(self, url: str, **kwargs: object) -> _Response:
+        return _Response(200, CHALLENGE_XML)
+
+    def post(self, url: str, **kwargs: object) -> _Response:
+        self.logins += 1
+        sid = f"{self.logins:016d}"
+        self.valid.add(sid)
+        return _Response(200, f"<SessionInfo><SID>{sid}</SID></SessionInfo>")
+
+    def request(self, method: str, url: str, headers: dict[str, str], **kwargs: object) -> _Response:
+        if headers["Authorization"].removeprefix("AVM-SID ") in self.valid:
+            return _Response(200, '{"ok": true}')
+        self.valid.clear()
+        return _Response(400, '{"errors": [{"code": 3001, "message": "no permission"}]}')
+
+
+async def test_concurrent_requests_after_session_expiry_log_in_once() -> None:
+    session = FakeBoxSession()
+    api = FritzSmartHomeApi(session, "fritz.box", "user", "1example!")  # type: ignore[arg-type]
+    api._sid = "expired"
+
+    results = await asyncio.gather(api.get_units(), api.get_devices(), api.get_unit_config(UID))
+
+    assert all(result for result in results)
+    assert session.logins == 1
+
+
+async def test_requests_are_sent_one_at_a_time() -> None:
+    running = 0
+    peak = 0
+
+    class Session(FakeBoxSession):
+        def request(self, method: str, url: str, headers: dict[str, str], **kwargs: object) -> _Response:
+            outer = super().request(method, url, headers)
+
+            class Counting(_Response):
+                async def __aenter__(self) -> "_Response":
+                    nonlocal running, peak
+                    running += 1
+                    peak = max(peak, running)
+                    await asyncio.sleep(0)
+                    return self
+
+                async def __aexit__(self, *exc: object) -> None:
+                    nonlocal running
+                    running -= 1
+
+            return Counting(outer.status, outer._text)
+
+    api = FritzSmartHomeApi(Session(), "fritz.box", "user", "1example!")  # type: ignore[arg-type]
+    await asyncio.gather(*(api.get_units() for _ in range(4)))
+
+    assert peak == 1
+
+
+@pytest.mark.parametrize(
+    ("kwargs"),
+    [
+        {"text": "<html><body>Please wait</body></html>"},  # HTTP 200 with a page instead of JSON
+        {"content": b"\xff\xfe\x00 invalid bytes"},  # cannot be decoded
+        {"text": ""},  # no configuration at all
+        {"text": "[]"},  # not an object
+    ],
+)
+async def test_unreadable_unit_config_is_a_connection_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, kwargs: dict
+) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.get(UNIT_URL, **kwargs)
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError) as excinfo:
+        await api.get_unit_config(UID)
+    assert not isinstance(excinfo.value, (FritzAuthError, FritzRequestError))
+    assert "Please wait" not in str(excinfo.value)  # the content of the response stays out of the message
+
+
+async def test_unreadable_overview_is_a_connection_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.get("http://fritz.box/api/v0/smarthome/overview/units", text="<html>Please wait</html>")
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError):
+        await api.get_units()
+
+
+@pytest.mark.parametrize(
+    "challenge",
+    [
+        "2$10000$5A1711",  # incomplete
+        "2$abc$5A1711$2000$5A1722",  # iterations are no number
+        "2$10000$ZZ$2000$5A1722",  # salt is no hex
+    ],
+)
+async def test_broken_challenge_is_a_connection_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, challenge: str
+) -> None:
+    aioclient_mock.get(
+        LOGIN_URL, text=f"<SessionInfo><SID>0000000000000000</SID><Challenge>{challenge}</Challenge></SessionInfo>"
+    )
+
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError):
+        await api.login()

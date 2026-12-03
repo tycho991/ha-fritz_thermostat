@@ -147,6 +147,9 @@ class FritzSmartHomeApi:
         self._username = username
         self._password = password
         self._sid: str | None = None
+        # One request at a time: a request with an expired SID ends the valid session of the same user on
+        # the box, so concurrent requests would log each other out
+        self._lock = asyncio.Lock()
 
     async def login(self) -> None:
         url = f"{self._base_url}/login_sid.lua?version=2"
@@ -163,37 +166,46 @@ class FritzSmartHomeApi:
             data = {"username": self._username, "response": response}
             async with self._session.post(url, data=data, timeout=TIMEOUT) as resp:
                 sid = ET.fromstring(await resp.text()).findtext("SID")
-        except (aiohttp.ClientError, TimeoutError, ET.ParseError) as err:
+        except (aiohttp.ClientError, TimeoutError, ET.ParseError, ValueError) as err:
+            # ValueError: undecodable text or a malformed challenge
             raise FritzConnectionError(str(err)) from err
 
         if not sid or sid == INVALID_SID:
             raise FritzAuthError("Invalid username or password")
         self._sid = sid
 
-    async def _request(self, method: str, path: str, payload: dict | None = None, retry: bool = True) -> Any:
-        if self._sid is None:
-            await self.login()
-
+    async def _request(self, method: str, path: str, payload: dict | None = None) -> Any:
+        """Send a request; log in first, and once more if the box denies access (expired SID)."""
         url = f"{self._base_url}/api/v0/smarthome/{path}"
-        headers = {"Authorization": f"AVM-SID {self._sid}"}
-        try:
-            async with self._session.request(method, url, json=payload, headers=headers, timeout=TIMEOUT) as resp:
-                status = resp.status
-                text = await resp.text()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise FritzConnectionError(str(err)) from err
+        async with self._lock:
+            for attempt in (1, 2):
+                if self._sid is None:
+                    await self.login()
+                headers = {"Authorization": f"AVM-SID {self._sid}"}
+                try:
+                    async with self._session.request(
+                        method, url, json=payload, headers=headers, timeout=TIMEOUT
+                    ) as resp:
+                        status = resp.status
+                        text = await resp.text()
+                except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+                    raise FritzConnectionError(str(err) or f"{method} {path}: unreadable response") from err
 
-        if _is_access_denied(status, text):
-            # SID expired or user lacks rights: log in again once
-            self._sid = None
-            if retry:
-                return await self._request(method, path, payload, retry=False)
-            raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
-        if 400 <= status < 500:
-            raise FritzRequestError(method, path, status, text)
-        if status >= 400:
-            raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
-        return json.loads(text) if text else None
+                if _is_access_denied(status, text):
+                    # SID expired or user lacks rights: log in again once
+                    self._sid = None
+                    if attempt == 1:
+                        continue
+                    raise FritzAuthError(f"Access denied for {method} {path} (check user rights)")
+                if 400 <= status < 500:
+                    raise FritzRequestError(method, path, status, text)
+                if status >= 400:
+                    raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
+                try:
+                    return json.loads(text) if text else None
+                except ValueError as err:
+                    raise FritzConnectionError(f"{method} {path} returned no JSON (HTTP {status})") from err
+        raise AssertionError("unreachable")  # pragma: no cover
 
     async def get_units(self) -> list[dict[str, Any]]:
         """Return all units of overview/units (thermostats, groups, other devices)."""
@@ -214,7 +226,10 @@ class FritzSmartHomeApi:
 
     async def get_unit_config(self, uid: str) -> dict[str, Any]:
         """Return the full configuration of one unit, including its timer."""
-        return await self._request("GET", f"configuration/units/{quote(uid)}")
+        config = await self._request("GET", f"configuration/units/{quote(uid)}")
+        if not isinstance(config, dict) or not config:
+            raise FritzConnectionError(f"configuration/units/{uid} returned no configuration")
+        return config
 
     async def set_timer(self, uid: str, mode: str, entries: list[dict[str, Any]] | None = None) -> None:
         """Set the timer mode of a unit ("weekly" or "disabled"), with the weekly list if given."""

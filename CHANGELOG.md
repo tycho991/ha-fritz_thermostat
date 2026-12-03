@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- After the session on the Fritzbox expired, requests that ran at the same time could log each other
+  out, so Home Assistant asked for new credentials although the password was right. Requests to the
+  Fritzbox now run one after another; an expired session is renewed once.
+- A response of the Fritzbox that is not readable (a web page instead of JSON, an empty or broken
+  answer, a broken login challenge) counts as a connection problem. It no longer aborts the whole
+  poll or an action: the other thermostats are read and written, and the message names the thermostat.
+  Setup shows *Failed to connect* instead of *Unexpected error*.
 - A holiday that ends more than a year ahead is refused, also if it starts less than a year ahead
   (for example 1–10 December of next year, set on 2 December). The Fritzbox stores holidays without
   a year and would have run it at once this year. The message now names the end. **Holidays created
@@ -21,6 +28,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- While the Fritzbox does not answer, the entities show their last values only for a while: comfort
+  and eco temperature and *Holiday active* for 10 minutes, schedule, *Schedule active* and holiday
+  temperature for 25 minutes (per thermostat). After that they are **unavailable** until the Fritzbox
+  answers again. Before, they showed the old values without limit. Automations that relied on the
+  frozen value now see `unavailable`.
+- An outage is logged once as a warning, with a message when it ends, instead of a warning with every
+  poll.
 - `clear_holidays` takes a `start` with a time (`2027-02-10 08:00:00`) and then deletes only the
   period starting exactly then. A date alone works as before and deletes all periods starting that day.
 

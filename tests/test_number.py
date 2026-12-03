@@ -1,11 +1,13 @@
 """Tests for the number entities."""
 
+from datetime import timedelta
+import logging
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.number import ATTR_VALUE, DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -14,13 +16,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, FritzConnectionError
 
-from .conftest import UID
+from .conftest import THERMOSTAT, UID
 from .test_schedule_coordinator import CHRISTMAS, FEBRUARY, HolidayBox, berlin, setup_holiday_box
 
 NOW = berlin(2026, 11, 29, 14)
 
 COMFORT = "number.living_room_comfort_temperature"
 ECO = "number.living_room_eco_temperature"
+HOLIDAY_ACTIVE = "binary_sensor.living_room_holiday_active"
 
 
 async def setup_integration(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -56,6 +59,79 @@ async def test_keep_last_value_on_transient_connection_error(
 
     assert hass.states.get(COMFORT).state == "22.0"
     assert hass.states.get(COMFORT).state != "unavailable"
+
+
+async def test_values_expire_after_ten_minutes_without_answer(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await setup_integration(hass, config_entry)
+    presets = config_entry.runtime_data.presets
+    mock_api.get_units.side_effect = FritzConnectionError("box is off")
+
+    freezer.tick(timedelta(minutes=5))
+    await presets.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(COMFORT).state == "22.0"
+    assert hass.states.get(HOLIDAY_ACTIVE).state != STATE_UNAVAILABLE
+
+    freezer.tick(timedelta(minutes=5, seconds=1))
+    await presets.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(COMFORT).state == STATE_UNAVAILABLE
+    assert hass.states.get(ECO).state == STATE_UNAVAILABLE
+    assert hass.states.get(HOLIDAY_ACTIVE).state == STATE_UNAVAILABLE
+
+    mock_api.get_units.side_effect = lambda: [THERMOSTAT]
+    await presets.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(COMFORT).state == "22.0"
+    assert hass.states.get(HOLIDAY_ACTIVE).state != STATE_UNAVAILABLE
+
+
+async def test_outage_of_the_overview_is_logged_once(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await setup_integration(hass, config_entry)
+    presets = config_entry.runtime_data.presets
+    caplog.clear()
+    caplog.set_level(logging.DEBUG)
+
+    mock_api.get_units.side_effect = FritzConnectionError("box is off")
+    for _ in range(5):
+        freezer.tick(timedelta(minutes=1))
+        await presets.async_refresh()
+    mock_api.get_units.side_effect = lambda: [THERMOSTAT]
+    await presets.async_refresh()
+
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    recoveries = [r for r in caplog.records if r.levelno == logging.INFO and "reachable again" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "box is off" in warnings[0].getMessage()
+    assert len(recoveries) == 1
+
+
+async def test_the_limit_counts_from_the_last_success_not_from_the_failures(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await setup_integration(hass, config_entry)
+    presets = config_entry.runtime_data.presets
+
+    # A success in between restarts the time
+    mock_api.get_units.side_effect = FritzConnectionError("blip")
+    freezer.tick(timedelta(minutes=8))
+    await presets.async_refresh()
+    mock_api.get_units.side_effect = lambda: [THERMOSTAT]
+    await presets.async_refresh()
+    mock_api.get_units.side_effect = FritzConnectionError("blip")
+    freezer.tick(timedelta(minutes=8))
+    await presets.async_refresh()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(COMFORT).state == "22.0"
 
 
 @pytest.mark.parametrize("side_effect", [FritzAuthError, FritzConnectionError])

@@ -185,6 +185,17 @@ lie in the future, so the thermostat did not heat differently at any time.
 The thermostat has no holiday periods again; the box drops the temperature without periods, only the
 integration remembers 16 °C. The test dashboard was deleted afterwards.
 
+### Real test of the device page (ha-dev, change `fix-refresh-and-device-info`)
+
+On 2026-12-03 against the four thermostats of the box, read only. The device page of every
+thermostat was read from the device registry after the start and after reloading the integration.
+
+| Step | Result |
+|---|---|
+| After the start | Manufacturer "AVM" (as the box reports it), model "FRITZ!Smart Thermo 301", model ID `0x60007`, firmware `05.34` for all four |
+| After *Reload* | Unchanged |
+| Log | No warning or error of the integration |
+
 ### Real test of hiding groups (ha-dev, HA 2026.10.2, change `hide-fritzbox-groups`)
 
 The groups had already been deleted on the box (see [Groups](#groups)), so the old group devices

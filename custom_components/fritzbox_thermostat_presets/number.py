@@ -76,7 +76,7 @@ class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], Nu
                 translation_key="set_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
 
 class HolidayTemperatureNumber(ScheduleEntity, NumberEntity):

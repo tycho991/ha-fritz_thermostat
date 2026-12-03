@@ -68,7 +68,7 @@ Die Integration MUST jeden Plan vor dem Senden gegen die Regeln der FRITZ! Smart
 - **THEN** wird die Aktion abgelehnt, weil die API einen Plan nur aus Absenkung nicht erlaubt
 
 ### Requirement: Zielauswahl der Aktionen
-Beide Aktionen MUST Thermostate über Gerät, Bereich oder eine Entität der Integration als Ziel annehmen und auf die zugehörigen Heizkörperregler dieser Integration auflösen. Ziele, die keinen solchen Regler ergeben, MUST zu einer Ablehnung führen.
+Beide Aktionen MUST Thermostate über Gerät, Bereich oder eine Entität der Integration als Ziel annehmen und auf die zugehörigen Heizkörperregler dieser Integration auflösen. Geräte anderer Integrationen im Ziel MUST sie übergehen. Ziele, die keinen solchen Regler ergeben, MUST zu einer Ablehnung führen.
 
 #### Scenario: Ziel über Bereich
 - **WHEN** die Aktion den Bereich `wohnung` mit zwei Heizkörperreglern als Ziel hat
@@ -81,6 +81,10 @@ Beide Aktionen MUST Thermostate über Gerät, Bereich oder eine Entität der Int
 #### Scenario: Kein passendes Ziel
 - **WHEN** das Ziel kein Gerät dieser Integration enthält
 - **THEN** wird die Aktion mit einer Meldung abgelehnt und nichts gesendet
+
+#### Scenario: Fremdes Gerät mit ungewöhnlicher Kennung
+- **WHEN** der Ziel-Bereich neben einem Heizkörperregler ein Gerät einer anderen Integration enthält, dessen Kennung aus drei Teilen besteht
+- **THEN** wirkt die Aktion auf den Heizkörperregler
 
 ### Requirement: Wochenplan lesen
 Die Aktion `get_schedule` MUST für jeden Ziel-Thermostat den aktuellen Stand direkt von der Box lesen und als Antwortdaten liefern: je Gerät Name, Aktiv-Status des Zeitplans (`enabled`) und Plan im Tagesformat. Das Ausgabeformat MUST ohne Änderung als Eingabe für `set_schedule` taugen.
@@ -139,7 +143,7 @@ Fehler der Box MUST als lesbare Meldung in Home Assistant erscheinen, nicht nur 
 - **THEN** ist der Plan auf dem anderen geschrieben und die Fehlermeldung nennt nur das gescheiterte
 
 ### Requirement: Aktualität der Zeitplan-Daten
-Die Integration MUST die Zeitplan-Daten aller Heizkörperregler regelmäßig, spätestens alle 10 Minuten, und unmittelbar nach jedem erfolgreichen Schreiben neu von der Box laden. Ist die Box vorübergehend nicht erreichbar, MUST der letzte bekannte Stand erhalten bleiben.
+Die Integration MUST die Zeitplan-Daten aller Heizkörperregler regelmäßig, spätestens alle 10 Minuten, und unmittelbar nach jedem erfolgreichen Schreiben neu von der Box laden. Ist die Box vorübergehend nicht erreichbar, MUST der letzte bekannte Stand bis zu 25 Minuten nach dem letzten erfolgreichen Lesen erhalten bleiben.
 
 #### Scenario: Neuladen nach dem Schreiben
 - **WHEN** `set_schedule` erfolgreich war

@@ -12,8 +12,12 @@ from .coordinator import ScheduleCoordinator
 
 
 def thermostat_device_info(unit: dict[str, Any], uid: str) -> DeviceInfo:
-    """Device of a thermostat, shared by all entities of the integration."""
-    return DeviceInfo(identifiers={(DOMAIN, unit.get("ain", uid))}, name=unit.get("name", uid), manufacturer="AVM")
+    """Device of a thermostat, shared by all entities of the integration.
+
+    The manufacturer is not part of it: the device registry keeps the one the box reports, see
+    DeviceCoordinator.async_update_device_registry.
+    """
+    return DeviceInfo(identifiers={(DOMAIN, unit.get("ain", uid))}, name=unit.get("name", uid))
 
 
 class ScheduleEntity(CoordinatorEntity[ScheduleCoordinator]):

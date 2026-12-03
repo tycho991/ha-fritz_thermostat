@@ -14,6 +14,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   joins touching blocks (08:00–12:00 and 12:00–18:00 become 08:00–18:00). Changes you make after
   saving are kept when the saved plan arrives, and a change of phase or a short outage of the sensor
   is no longer taken for the arrival of the saved plan.
+- The comfort and eco temperature show the new value as soon as the action returns, also when you
+  change both within a few seconds. Before, the second change could show the old value for up to ten
+  seconds.
+- The actions (`set_schedule`, `get_schedule` and the holiday actions) no longer fail with an error when
+  the area, label or device you target also contains a device of another integration whose identifier
+  does not have two parts.
+- The manufacturer on the device page stays the one the Fritzbox reports, also after a restart.
+  Before, it fell back to "AVM" each time the integration was set up.
+- Writing (`set_schedule`, the schedule switch, holiday actions, temperatures) no longer waits for the
+  device list of the Fritzbox. Model and firmware are read on their own every 10 minutes.
+- The README and the bug report form say that the Fritzbox reports the FRITZ!DECT 301 as
+  FRITZ!Smart Thermo 301.
 - After the session on the Fritzbox expired, requests that ran at the same time could log each other
   out, so Home Assistant asked for new credentials although the password was right. Requests to the
   Fritzbox now run one after another; an expired session is renewed once.

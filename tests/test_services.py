@@ -132,6 +132,26 @@ async def test_target_foreign_device(hass: HomeAssistant, box: FakeBox, mock_api
     mock_api.set_weekly_timer.assert_not_awaited()
 
 
+async def test_target_area_with_foreign_device_of_three_part_identifier(
+    hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock
+) -> None:
+    """Other integrations name devices with any identifiers; they are passed over."""
+    area = ar.async_get(hass).async_create("Wohnung")
+    dev_reg = dr.async_get(hass)
+    dev_reg.async_update_device(device_id(hass, "12345 0000001"), area_id=area.id)
+    other_entry = MockConfigEntry(domain="other")
+    other_entry.add_to_hass(hass)
+    foreign = dev_reg.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={("other", "bridge", "lamp-1")},  # type: ignore[arg-type]
+    )
+    dev_reg.async_update_device(foreign.id, area_id=area.id)
+
+    result = await call(hass, "get_schedule", {"area_id": area.id})
+
+    assert list(result["thermostats"]) == [device_id(hass, "12345 0000001")]
+
+
 # --- get_schedule ----------------------------------------------------------------------------
 
 

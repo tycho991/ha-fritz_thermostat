@@ -156,7 +156,7 @@
       "message": "The holiday from {start} to {end} lasts a year or longer. The Fritzbox stores holidays without a year."
     },
     "holiday_too_far": {
-      "message": "The holiday starts more than a year ahead ({start}). The Fritzbox stores holidays without a year."
+      "message": "The holiday ends more than a year ahead ({end}). The Fritzbox stores holidays without a year and would run it earlier."
     },
     "holiday_invalid_temperature": {
       "message": "Invalid holiday temperature {temperature} °C: allowed are 8 to 28 °C in steps of 0.5."
@@ -243,7 +243,7 @@
       "fields": {
         "start": {
           "name": "Start",
-          "description": "Only delete periods starting on this day."
+          "description": "Only delete periods starting on this day. With a time (e.g. 2027-02-10 08:00:00) only the period starting exactly then."
         }
       }
     }

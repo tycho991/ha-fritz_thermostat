@@ -4,7 +4,7 @@ Unabhängig von anderen Changes. Browserprüfungen laufen gegen `ha-dev` mit abg
 
 ## 1. Zeit in der Zeitzone
 
-- [ ] 1.1 `weekdayMinute(ms, timeZone)` in `model.js` (Design-Entscheidung 1); prüfen: Tests in `tests/frontend/model.test.mjs` für Berlin (Montag 00:00, Sonntag 23:59, Zeitumstellung im März), New York gegen Berlin und UTC
+- [x] 1.1 `weekdayMinute(ms, timeZone)` in `model.js` (Design-Entscheidung 1); prüfen: Tests in `tests/frontend/model.test.mjs` für Berlin (Montag 00:00, Sonntag 23:59, Zeitumstellung im März), New York gegen Berlin und UTC
 
 ## 2. Anzeige im Raster
 

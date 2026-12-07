@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The weekly schedule of the thermostat card highlights today's row and shows the current time as a
+  line, strong on today and faint on the other days, with the time above the grid. The line moves
+  every minute. Day and time follow the time zone of Home Assistant. The same applies in the schedule
+  dialog of the dial card. Tapping and dragging blocks under the line works as before.
+
 ## [0.6.0] - 2026-12-03
 
 ### Fixed

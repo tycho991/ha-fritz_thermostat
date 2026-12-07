@@ -250,6 +250,28 @@ test("isAfter compares date and hour in the time zone", () => {
   assert.ok(model.isAfter({ date: "2026-12-01", hour: 0 }, now, BERLIN));
 });
 
+test("weekday and minute in Berlin, Monday first", () => {
+  // 7 December 2026 is a Monday
+  assert.deepEqual(model.weekdayMinute(Date.parse("2026-12-07T00:00:00+01:00"), BERLIN), { day: 0, minute: 0 });
+  assert.deepEqual(model.weekdayMinute(Date.parse("2026-12-07T17:34:59+01:00"), BERLIN), { day: 0, minute: at(17, 34) });
+  assert.deepEqual(model.weekdayMinute(Date.parse("2026-12-13T23:59:00+01:00"), BERLIN), { day: 6, minute: at(23, 59) });
+  assert.equal(model.WEEKDAYS[model.weekdayMinute(Date.parse("2026-12-13T23:59:00+01:00"), BERLIN).day], "sunday");
+});
+
+test("weekday and minute across a daylight saving change", () => {
+  // Sunday 29 March 2026: 01:59 CET is followed by 03:00 CEST
+  assert.deepEqual(model.weekdayMinute(Date.parse("2026-03-29T01:59:00+01:00"), BERLIN), { day: 6, minute: at(1, 59) });
+  assert.deepEqual(model.weekdayMinute(Date.parse("2026-03-29T01:00:00Z"), BERLIN), { day: 6, minute: at(3) });
+});
+
+test("weekday and minute follow the given time zone, not the device", () => {
+  // Tuesday 01:00 in Berlin is still Monday 19:00 in New York
+  const now = Date.parse("2026-12-08T01:00:00+01:00");
+  assert.deepEqual(model.weekdayMinute(now, BERLIN), { day: 1, minute: at(1) });
+  assert.deepEqual(model.weekdayMinute(now, "America/New_York"), { day: 0, minute: at(19) });
+  assert.deepEqual(model.weekdayMinute(now, "UTC"), { day: 1, minute: at(0) });
+});
+
 // --- Climate entity → schedule sensor --------------------------------------------------------
 
 const sensor = (entityId, uid, name) => ({ entityId, uniqueId: `${uid}_schedule`, deviceName: name });

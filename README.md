@@ -32,7 +32,8 @@ from dashboards, scripts and automations.
 - **Schedule** sensor (current phase, schedule, next change) and **Schedule active** switch
 - **Holidays and absence** with actions, a **Holiday active** sensor and a **Holiday temperature**
   entity; ended holidays are cleaned up automatically
-- **Thermostat card** for dashboards: edit the weekly schedule, temperatures and holidays per room
+- **Thermostat card** for dashboards: edit the weekly schedule, temperatures and holidays per room;
+  today and the current time are marked in the schedule
 - **Thermostat dial card**: Home Assistant's thermostat card for FRITZ!SmartHome with a button that
   opens the weekly schedule of the room
 - Uses the official, documented

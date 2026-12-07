@@ -258,12 +258,19 @@ const STYLE = `
   .grid { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 6px; align-items: center; }
   .axis { position: relative; height: 1.2em; font-size: 0.75em; color: var(--fritz-muted); }
   .axis span { position: absolute; transform: translateX(-50%); }
-  .axis span:first-child { transform: none; }
-  .axis span:last-child { transform: translateX(-100%); }
-  .day { font-size: 0.9em; color: var(--fritz-muted); }
+  .axis span:first-of-type { transform: none; }
+  .axis span:last-of-type { transform: translateX(-100%); }
+  .axis span.hide { visibility: hidden; }
+  .day { font-size: 0.9em; color: var(--fritz-muted); position: relative; z-index: 1; }
+  .day.today { color: var(--fritz-accent); font-weight: 700; }
+  .today-band {
+    grid-column: 1 / -1; align-self: stretch; margin: -2px -6px; border-radius: 8px; pointer-events: none;
+    background: color-mix(in srgb, var(--fritz-accent) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--fritz-accent);
+  }
   .day.invalid { color: var(--fritz-error); font-weight: 600; }
   .track {
-    position: relative; height: 34px; border-radius: 6px;
+    position: relative; z-index: 1; height: 34px; border-radius: 6px;
     background-color: color-mix(in srgb, var(--fritz-divider) 35%, transparent);
     background-image: repeating-linear-gradient(to right, var(--fritz-divider) 0 1px, transparent 1px calc(100% / 8));
     touch-action: pan-y;
@@ -284,7 +291,23 @@ const STYLE = `
   .handle.start { left: 0; }
   .handle.end { right: 0; }
   @media (pointer: coarse) { .handle { width: 14px; } }
-  .rowtools { display: flex; gap: 2px; }
+  .rowtools { display: flex; gap: 2px; position: relative; z-index: 1; }
+  .now {
+    position: absolute; top: 0; bottom: 0; left: var(--now, -10px); width: 2px; margin-left: -1px; z-index: 2;
+    background: var(--fritz-accent); opacity: 0.45; pointer-events: none;
+  }
+  .track.today .now { opacity: 1; box-shadow: 0 0 0 1px var(--card-background-color, #fff); border-radius: 1px; }
+  .track.today .now::after {
+    content: ""; position: absolute; left: 50%; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+    background: var(--fritz-accent); box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+  }
+  .nowchip {
+    position: absolute; top: 0; left: clamp(1.8em, var(--now, -100px), calc(100% - 1.8em)); transform: translateX(-50%);
+    padding: 0 5px; border-radius: 8px; line-height: 1.2em; white-space: nowrap; pointer-events: none;
+    background: var(--fritz-accent); color: var(--text-primary-color, #fff); font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .nowchip:empty { display: none; }
+  @media (prefers-reduced-motion: no-preference) { .now, .nowchip { transition: left 0.4s ease; } }
   .icon {
     display: inline-flex; align-items: center; justify-content: center;
     width: 32px; height: 32px; padding: 0; border-radius: 50%;
@@ -436,14 +459,29 @@ class FritzThermostatCard extends HTMLElement {
           this.toggleAttribute("narrow", narrow);
           this._sections = {};
           this._render();
+        } else {
+          this._placeNow(); // the hidden axis numbers depend on the width
         }
       });
     }
     this._resizeObserver?.observe(this);
+    if (!this._onVisible) {
+      this._onVisible = () => {
+        if (document.visibilityState !== "visible") return;
+        this._placeNow();
+        this._scheduleTick();
+      };
+    }
+    document.addEventListener("visibilitychange", this._onVisible);
+    this._placeNow();
+    this._scheduleTick();
   }
 
   disconnectedCallback() {
     this._resizeObserver?.disconnect();
+    clearTimeout(this._tickTimer);
+    this._tickTimer = null;
+    document.removeEventListener("visibilitychange", this._onVisible);
   }
 
   // --- Data -----------------------------------------------------------------------------------
@@ -696,6 +734,41 @@ class FritzThermostatCard extends HTMLElement {
         this._sections[name] = html;
       }
     }
+    this._placeNow();
+  }
+
+  /** Moves the marker of the current time without touching the HTML of the grid. A new weekday
+   * needs a new grid: then render, but never while a block is dragged (the render on release
+   * takes the new day). */
+  _placeNow() {
+    const grid = this._root.querySelector(".grid");
+    if (!grid || !this._hass) return;
+    const { day, minute } = model.weekdayMinute(Date.now(), this._timeZone);
+    if (day !== this._renderedDay) {
+      if (!this._drag) this._render();
+      return;
+    }
+    grid.style.setProperty("--now", `${(minute / model.MINUTES_PER_DAY) * 100}%`);
+    const chip = grid.querySelector(".nowchip");
+    if (chip) chip.textContent = model.formatTime(minute);
+    // Hide axis numbers the time label would cover
+    const width = this._trackWidth || 300;
+    for (const label of grid.querySelectorAll(".axis span[data-hour]")) {
+      const distance = (Math.abs(Number(label.dataset.hour) * 60 - minute) / model.MINUTES_PER_DAY) * width;
+      label.classList.toggle("hide", distance < 28);
+    }
+  }
+
+  /** Next tick at the next full minute; each tick reads the clock again, so a late one (tab in
+   * the background, phone asleep) jumps to the right time. */
+  _scheduleTick() {
+    clearTimeout(this._tickTimer);
+    this._tickTimer = setTimeout(() => {
+      // Nothing to do while the card is not shown (e.g. in the closed dialog of the dial card,
+      // which keeps it); showing it again renders, and the render places the marker.
+      if (this.getClientRects().length) this._placeNow();
+      this._scheduleTick();
+    }, 60000 - (Date.now() % 60000) + 50);
   }
 
   _renderHeader() {
@@ -800,12 +873,19 @@ class FritzThermostatCard extends HTMLElement {
     const editable = this._editable();
     const error = draft ? this._ruleError(days) : null;
     const hours = this._narrow ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24];
-    const axis = hours.map((hour) => `<span style="left:${(hour / 24) * 100}%">${hour}</span>`).join("");
+    const axis = hours.map((hour) => `<span style="left:${(hour / 24) * 100}%" data-hour="${hour}">${hour}</span>`).join("");
+    // Today is part of the HTML (changes once a day), the minute is not: _placeNow() sets it
+    // afterwards, so the minute tick never replaces the grid (focus, selection, dragging).
+    const today = model.weekdayMinute(Date.now(), this._timeZone).day;
+    this._renderedDay = today;
 
-    let rows = `<span></span><div class="axis" aria-hidden="true">${axis}</div><span></span>`;
+    // Fixed rows (axis = 1): the band of today must not shift the automatic placement
+    let rows = `<span style="grid-row:1"></span><div class="axis" style="grid-row:1" aria-hidden="true">${axis}<div class="nowchip"></div></div><span style="grid-row:1"></span>`;
     days.forEach((blocks, dayIndex) => {
       const dayName = this._weekday(dayIndex);
       const invalid = error && error.index === dayIndex;
+      const isToday = dayIndex === today;
+      const row = dayIndex + 2;
       const blockHtml = blocks
         .map((block, index) => {
           const [start, end] = block;
@@ -818,9 +898,10 @@ class FritzThermostatCard extends HTMLElement {
         })
         .join("");
       const canAdd = editable && model.freeBlock(blocks);
-      rows += `<span class="day ${invalid ? "invalid" : ""}" title="${esc(dayName)}">${esc(this._weekday(dayIndex, "short"))}</span>
-        <div class="track ${invalid ? "invalid" : ""}" data-day="${dayIndex}" aria-label="${esc(dayName)}">${blockHtml}</div>
-        <span class="rowtools">
+      if (isToday) rows += `<div class="today-band" style="grid-row:${row}" aria-hidden="true"></div>`;
+      rows += `<span class="day ${invalid ? "invalid" : ""} ${isToday ? "today" : ""}" style="grid-row:${row};grid-column:1" title="${esc(dayName)}">${esc(this._weekday(dayIndex, "short"))}</span>
+        <div class="track ${invalid ? "invalid" : ""} ${isToday ? "today" : ""}" style="grid-row:${row};grid-column:2" data-day="${dayIndex}" aria-label="${esc(dayName)}" ${isToday ? 'aria-current="date"' : ""}>${blockHtml}<span class="now" aria-hidden="true"></span></div>
+        <span class="rowtools" style="grid-row:${row};grid-column:3">
           <button class="icon" data-action="add" data-day="${dayIndex}" title="${esc(this._t("addBlock", { day: dayName }))}" aria-label="${esc(this._t("addBlock", { day: dayName }))}" ${canAdd ? "" : "disabled"}>${icon(ICONS.plus)}</button>
           <button class="icon" data-action="copy" data-day="${dayIndex}" title="${esc(this._t("copyDay", { day: dayName }))}" aria-label="${esc(this._t("copyDay", { day: dayName }))}" ${editable ? "" : "disabled"}>${icon(ICONS.copy)}</button>
         </span>`;

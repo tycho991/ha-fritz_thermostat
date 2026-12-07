@@ -63,6 +63,9 @@ entities:                      # schedule sensors; leave out for all thermostats
   to move it, or drag one of its edges, in 15-minute steps. Double-click a free spot or use **+**
   to add a block of one hour. **⧉** copies a day to other days. Tap a block to see its start and
   end as fields and to delete it.
+- **Today and now:** today's row is highlighted, and a line shows the current time: strong on
+  today, faint on the other days, with the time above the grid. The line moves every minute and
+  never gets in the way: you can tap and drag blocks under it as usual.
 - **Rules:** the card checks the rules of the Fritzbox while you edit: 15-minute grid, no
   overlaps, at most 4 switches per day and kind, at least one comfort block. **Save** works only when the
   plan follows them. When saving, you can write the same plan to other rooms of the card.

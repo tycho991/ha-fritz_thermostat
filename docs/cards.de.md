@@ -66,6 +66,10 @@ entities:                      # Sensoren Zeitplan; weglassen für alle Thermost
   Schritten von 15 Minuten. Ein Doppelklick auf eine freie Stelle oder **+** legt einen Block von
   einer Stunde an. **⧉** kopiert einen Tag auf andere Tage. Tippe auf einen Block, um Beginn und
   Ende als Felder zu sehen und ihn zu löschen.
+- **Heute und jetzt:** Die Zeile des heutigen Tags ist hervorgehoben, und eine Linie zeigt die
+  aktuelle Uhrzeit: kräftig am heutigen Tag, blass an den übrigen, mit der Uhrzeit über dem Raster.
+  Die Linie rückt jede Minute weiter und stört nie: Blöcke darunter lassen sich wie gewohnt
+  antippen und ziehen.
 - **Regeln:** Die Karte prüft beim Bearbeiten die Regeln der Fritzbox: 15-Minuten-Raster, keine
   Überschneidungen, höchstens 4 Wechsel je Tag und Art, mindestens ein Komfort-Block. Erst dann
   geht **Speichern**. Beim Speichern kannst du denselben Plan auch für andere Räume der Karte

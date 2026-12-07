@@ -326,6 +326,14 @@ export function zonedTime(ms, timeZone) {
   return { date: dateKey(ms, timeZone), hour, minute };
 }
 
+/** Weekday and minute of the day of a moment in a time zone: day 0 = Monday (as WEEKDAYS),
+ * minute 0–1439. */
+export function weekdayMinute(ms, timeZone) {
+  const { year, month, day, hour, minute } = zonedParts(ms, timeZone);
+  const sundayFirst = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return { day: (sundayFirst + 6) % 7, minute: hour * 60 + minute };
+}
+
 /** Local time for the holiday actions: "YYYY-MM-DD HH:MM:00" (Home Assistant reads it in its
  * own time zone). The minute is 0 unless given. */
 export function serviceTime({ date, hour, minute = 0 }) {

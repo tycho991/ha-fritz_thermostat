@@ -26,7 +26,8 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
 - Sensor **Zeitplan** (aktuelle Phase, Plan, nächster Wechsel) und Schalter **Zeitplan aktiv**
 - **Urlaub und Abwesenheit** mit Aktionen, Binary Sensor **Urlaub aktiv** und Entität
   **Urlaubstemperatur**; beendete Urlaube werden automatisch gelöscht
-- **Thermostat-Karte** fürs Dashboard: Wochenplan, Temperaturen und Urlaub je Raum bearbeiten
+- **Thermostat-Karte** fürs Dashboard: Wochenplan, Temperaturen und Urlaub je Raum bearbeiten;
+  im Wochenplan sind heute und die aktuelle Uhrzeit markiert
 - **Thermostat-Karte mit Regler**: die Thermostat-Karte von Home Assistant für FRITZ!SmartHome mit
   einem Symbol, das den Wochenplan des Raums öffnet
 - Nutzt die offizielle, dokumentierte

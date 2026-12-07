@@ -304,3 +304,31 @@ while `open` is set). The error from the review reproduces.
 | Normal saving | The bar goes when the saved plan arrives |
 
 No error in the browser console in any of the runs.
+
+### Check of today and the time line (ha-dev, HA 2026.12.0, change `add-today-in-schedule`)
+
+On 2026-12-07 in headless Chrome (Playwright) against ha-dev, with the thermostat card for both
+living room thermostats (linked) and the dial card for one of them. The time was set by overriding
+`Date.now` in the browser; every service call was caught in the browser. Nothing was written to the
+box.
+
+| Check | Result |
+|---|---|
+| Monday 17:34 | Only *Mo* highlighted, its track has `aria-current="date"`, one band; label "17:34", `--now` 73.19 % |
+| Line over the Monday block at 19:00 | The point under the line hits the block; a tap selects it, no draft |
+| 17:35:58 → 17:36 | Label and line move with the next tick, the grid element is the same (not replaced) |
+| Block with keyboard focus over a minute change | The same block keeps the focus |
+| Drag over a minute change | Dragging goes on (label 17:41 during the drag), the draft is there after release |
+| Sunday 23:59:58 → Monday | *So* → *Mo* without a reload, label 00:00 |
+| Drag over midnight | *So* stays during the drag, *Mo* after release; the draft is kept |
+| Clock one hour ahead, `visibilitychange` | The label shows the new time at once |
+| Schedule off / empty schedule (states changed in the browser only) | Today and the line are shown |
+| Dial card dialog on Tuesday 08:15 | *Di* highlighted, label 08:15; after closing, the tick calls `_placeNow` no more |
+| 360 px, dark and light, 17:50 | Only the axis number 18 is hidden; no horizontal scrolling |
+| 360 px, 00:05 | The label stays inside the card at the left edge, the axis number 0 is hidden |
+
+No error of the cards in the browser console. The only caught service call was `system_log.write`
+from the Home Assistant frontend itself (service workers were blocked in the test browser).
+
+ha-dev now needs the image `stable`: its configuration was migrated by a newer Home Assistant, and
+2026.10.2 refuses the storage file `http` (version 3).

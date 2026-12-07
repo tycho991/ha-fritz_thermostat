@@ -14,9 +14,9 @@ Unabhängig von anderen Changes. Browserprüfungen laufen gegen `ha-dev` mit abg
 
 ## 3. Doku und Integrationsprüfung
 
-- [ ] 3.1 README (en/de) unter *Funktionen*, `docs/cards.md` und `docs/cards.de.md` beim Wochenraster, CHANGELOG unter *Unreleased* (*Added*); prüfen: Einträge vorhanden, Texte de/en gleichbedeutend
-- [ ] 3.2 Dialog der Karte mit Regler in `ha-dev`; prüfen: Szenario *Dialog der Karte mit Regler*, keine Fehler in der Browser-Konsole
-- [ ] 3.3 `node --test 'tests/frontend/*.test.mjs'`, `.venv/bin/python -m pytest -q`, `ruff check .`, `ruff format --check .` und `openspec validate add-today-in-schedule --strict`; prüfen: alles grün
+- [x] 3.1 README (en/de) unter *Funktionen*, `docs/cards.md` und `docs/cards.de.md` beim Wochenraster, CHANGELOG unter *Unreleased* (*Added*); prüfen: Einträge vorhanden, Texte de/en gleichbedeutend
+- [x] 3.2 Dialog der Karte mit Regler in `ha-dev`; prüfen: Szenario *Dialog der Karte mit Regler*, keine Fehler in der Browser-Konsole
+- [x] 3.3 `node --test 'tests/frontend/*.test.mjs'`, `.venv/bin/python -m pytest -q`, `ruff check .`, `ruff format --check .` und `openspec validate add-today-in-schedule --strict`; prüfen: alles grün
 
 ## Workflow follow-up
 

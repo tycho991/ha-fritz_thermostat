@@ -8,9 +8,9 @@ Unabhängig von anderen Changes. Browserprüfungen laufen gegen `ha-dev` mit abg
 
 ## 2. Anzeige im Raster
 
-- [ ] 2.1 Feste Zeilen im Raster, Band und Klasse `today` mit `aria-current="date"` (Design-Entscheidungen 2 und 3); prüfen: im Browser ist nur die heutige Zeile hervorgehoben, Zeilen und Blöcke stehen wie vorher, auch bei leerem und deaktiviertem Plan und mit ungespeicherten Änderungen
-- [ ] 2.2 Linie je Spur, Marke in der Achse, `_placeNow()` mit `--now` und Ausblenden der Achsenzahlen (Design-Entscheidungen 2, 3 und 5); prüfen: Szenarien *Uhrzeit anzeigen*, *Achsenzahl unter der Uhrzeit* und *Block unter der Linie*, in hellem und dunklem Theme, Breite 360 und 1280 Pixel
-- [ ] 2.3 Minutentakt mit `setTimeout`, `visibilitychange` und Aufräumen in `disconnectedCallback`, Tageswechsel nicht während des Ziehens (Design-Entscheidung 4); prüfen: Szenarien *Linie rückt weiter*, *Mitternacht*, *Ziehen über einen Minutenwechsel*, *Fokus bleibt*, *Ziehen über Mitternacht* und *Seite war im Hintergrund*; nach dem Schließen des Dialogs der Karte mit Regler läuft kein Timer mehr
+- [x] 2.1 Feste Zeilen im Raster, Band und Klasse `today` mit `aria-current="date"` (Design-Entscheidungen 2 und 3); prüfen: im Browser ist nur die heutige Zeile hervorgehoben, Zeilen und Blöcke stehen wie vorher, auch bei leerem und deaktiviertem Plan und mit ungespeicherten Änderungen
+- [x] 2.2 Linie je Spur, Marke in der Achse, `_placeNow()` mit `--now` und Ausblenden der Achsenzahlen (Design-Entscheidungen 2, 3 und 5); prüfen: Szenarien *Uhrzeit anzeigen*, *Achsenzahl unter der Uhrzeit* und *Block unter der Linie*, in hellem und dunklem Theme, Breite 360 und 1280 Pixel
+- [x] 2.3 Minutentakt mit `setTimeout`, `visibilitychange` und Aufräumen in `disconnectedCallback`, Tageswechsel nicht während des Ziehens (Design-Entscheidung 4); prüfen: Szenarien *Linie rückt weiter*, *Mitternacht*, *Ziehen über einen Minutenwechsel*, *Fokus bleibt*, *Ziehen über Mitternacht* und *Seite war im Hintergrund*; nach dem Schließen des Dialogs der Karte mit Regler rechnet die Karte im Takt nichts mehr
 
 ## 3. Doku und Integrationsprüfung
 

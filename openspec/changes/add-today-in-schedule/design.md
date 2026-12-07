@@ -56,7 +56,8 @@ Wochentag aus `zonedParts` über `new Date(Date.UTC(year, month - 1, day)).getUT
 - `connectedCallback` startet `_scheduleTick()`: ein `setTimeout` auf die nächste volle Minute (`60000 - Date.now() % 60000`, plus 50 ms). Jeder Tick rechnet aus `Date.now()` neu. Ein verspäteter Tick (Tab im Hintergrund, Handy im Standby) springt so auf die richtige Zeit, statt Minuten nachzuholen.
 - Ein Tick ruft `_placeNow()`. Hat sich der Wochentag geändert, ruft er stattdessen `_render()`, aber nicht während eines Ziehens: dann merkt er sich den Wechsel, und das Neuzeichnen nach dem Loslassen übernimmt ihn.
 - `visibilitychange` auf `document` stößt einen Tick an, sobald die Seite wieder sichtbar ist.
-- `disconnectedCallback` löscht Timer und Listener. Der Dialog der Karte mit Regler hängt die Karte beim Schließen aus, der Timer läuft dann nicht weiter.
+- `disconnectedCallback` löscht Timer und Listener.
+- Der Dialog der Karte mit Regler behält die Karte nach dem Schließen (`fritz-thermostat-dial.js`, `_open`), sie bleibt also verbunden. Ein Tick tut nichts, solange die Karte nicht angezeigt wird (`getClientRects()` leer). Beim Öffnen bekommt sie `hass`, rendert und setzt dabei den Marker.
 
 *Alternative:* `setInterval(60000)`. Läuft gegen die volle Minute davon und holt nach dem Aufwachen nichts nach.
 

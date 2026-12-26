@@ -331,6 +331,8 @@ lists the failed ones under `failed.<device_id>` (`name`, `error`). `set_schedul
 you ask for a response and at least one schedule was written, so that `previous` is not lost.
 **Check `backup.failed` in that case:** the action does not stop your automation. Without a response
 it fails with a message naming the thermostats.
+A thermostat you name as device or entity that the Fritzbox does not report counts as failed; one that
+is only part of a targeted area or label is skipped and logged.
 
 If writing failed, for example with a timeout, the Fritzbox may have applied the new schedule anyway.
 The old one is then in `failed.<device_id>.previous`, and as a warning in the log.

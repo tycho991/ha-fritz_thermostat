@@ -188,7 +188,10 @@ function loadExceptions(hass, language) {
     const request = hass
       .callWS({ type: "frontend/get_translations", language, category: "exceptions", integration: [DOMAIN] })
       .then((result) => result?.resources || {})
-      .catch(() => ({}));
+      .catch(() => {
+        exceptionCache.delete(language); // ask again later
+        return null;
+      });
     exceptionCache.set(language, request);
   }
   return exceptionCache.get(language);
@@ -420,10 +423,16 @@ class FritzThermostatCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const language = languageOf(hass);
-    if (language !== this._language || !this._exceptionsLoaded) {
+    const retry = this._exceptionsRetryAt && Date.now() >= this._exceptionsRetryAt;
+    if (language !== this._language || !this._exceptionsLoaded || retry) {
+      this._exceptionsRetryAt = null;
       this._language = language;
       this._exceptionsLoaded = true;
       loadExceptions(hass, language).then((resources) => {
+        if (!resources) {
+          this._exceptionsRetryAt = Date.now() + 10000; // not with every state change
+          return;
+        }
         this._exceptions = resources;
         this._sections = {};
         this._render();
@@ -450,6 +459,7 @@ class FritzThermostatCard extends HTMLElement {
   }
 
   connectedCallback() {
+    if (this._hass && this._config && this._refs === null) this._update();
     if (!this._resizeObserver && "ResizeObserver" in window) {
       this._resizeObserver = new ResizeObserver((entries) => {
         const width = entries[0].contentRect.width;
@@ -484,6 +494,12 @@ class FritzThermostatCard extends HTMLElement {
     clearTimeout(this._tickTimer);
     this._tickTimer = null;
     document.removeEventListener("visibilitychange", this._onVisible);
+    if (this._drag) {
+      // No pointerup will arrive; draw everything anew once the card is back
+      this._drag = null;
+      this._sections = {};
+      this._refs = null;
+    }
   }
 
   // --- Data -----------------------------------------------------------------------------------
@@ -740,6 +756,7 @@ class FritzThermostatCard extends HTMLElement {
         this._sections[name] = html;
       }
     }
+    if (this._drag && !this._drag.element.isConnected) this._drag = null;
     this._placeNow();
   }
 
@@ -1495,7 +1512,14 @@ class FritzThermostatCard extends HTMLElement {
     this._drag = null;
     if (!drag) return;
     drag.element.classList.remove("dragging");
-    if (drag.moved && (drag.current[0] !== drag.block[0] || drag.current[1] !== drag.block[1])) {
+    const [start, end] = this._days()[drag.day]?.[drag.index] || [];
+    if (start !== drag.block[0] || end !== drag.block[1]) {
+      // The plan changed during the drag: the block that was taken is not there any more
+      this._selected = null;
+      this._sections = {};
+      this._refs = null;
+      this._update();
+    } else if (drag.moved && (drag.current[0] !== drag.block[0] || drag.current[1] !== drag.block[1])) {
       this._replaceBlock(drag.day, drag.index, drag.current);
     } else {
       this._selected = { day: drag.day, index: drag.index };

@@ -331,6 +331,8 @@ Scheitert eines von mehreren Thermostaten, werden die übrigen trotzdem gelesen 
 geschrieben wurde, damit `previous` nicht verloren geht. **Prüfe dann `sicherung.failed`:** Die
 Aktion bricht deine Automation nicht ab. Ohne Antwort schlägt sie mit einer Meldung fehl, die die
 Thermostate nennt.
+Ein als Gerät oder Entität genanntes Thermostat, das die Fritzbox nicht meldet, gilt als gescheitert;
+eines, das nur zu einem Zielbereich oder Label gehört, wird übersprungen und im Log genannt.
 
 Scheitert das Schreiben, etwa mit einer Zeitüberschreitung, kann die Fritzbox den neuen Plan trotzdem
 übernommen haben. Der alte steht dann unter `failed.<device_id>.previous` und als Warnung im Log.

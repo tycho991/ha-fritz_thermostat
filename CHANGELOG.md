@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Actions report a thermostat you name that cannot be reached as failed instead of skipping it
+  silently. Comfort and eco temperatures are rounded to 0.5 °C.
 - `set_schedule` also returns the old schedule of a thermostat whose write failed, as
   `failed.<device_id>.previous`, and logs the old schedules as a warning then. After a timeout the
   FRITZ!Box may have applied the new schedule anyway.
@@ -27,6 +29,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The dial card kept its mark for unsaved changes when the dialog was closed while saving.
 - The calendar icon of the dial card stayed disabled after a single connection error while loading.
 - The holiday form required a temperature while the thermostat could not be read.
+- Dragging a block while a new schedule arrived could change the wrong block or break the card; a
+  block removed during the drag stopped the card from updating.
+- After a failed write Home Assistant showed the old state until the next poll, although the
+  FRITZ!Box may have applied the change.
+- A wrong password was reported as a missing user right.
+- Deleting a device or downloading diagnostics failed while the integration was not loaded.
+- The card showed error keys instead of texts after a single failed request, and a timeout during
+  login gave no reason.
+- With older Home Assistant versions, overlapping polls could bring back an outdated schedule.
 
 ## [0.7.1] - 2026-12-26
 

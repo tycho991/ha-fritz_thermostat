@@ -74,7 +74,7 @@ class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], Nu
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="set_failed",
-                translation_placeholders={"error": str(err)},
+                translation_placeholders={"error": describe_error(err)},
             ) from err
         await self.coordinator.async_refresh()
 
@@ -119,7 +119,5 @@ class HolidayTemperatureNumber(ScheduleEntity, NumberEntity):
                 ) from err
             # Without periods the box would drop the temperature: only remember it for the next holiday
             await self.coordinator.async_remember_holidays(self._uid, temperature=value)
-        if periods:
-            await self.coordinator.async_refresh()
-        else:
-            self.async_write_ha_state()
+        # Also without periods: the polled data may still hold periods that were deleted on the box
+        await self.coordinator.async_refresh()

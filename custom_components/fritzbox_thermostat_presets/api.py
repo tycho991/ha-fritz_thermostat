@@ -36,6 +36,10 @@ class FritzAuthError(FritzError):
     """Login failed or missing user rights."""
 
 
+class FritzLoginError(FritzAuthError):
+    """The FRITZ!Box rejected user name or password, as opposed to missing user rights."""
+
+
 class FritzHttpError(FritzConnectionError):
     """The FRITZ!Box answered with an HTTP error, e.g. 5xx."""
 
@@ -172,7 +176,7 @@ class FritzSmartHomeApi:
 
     async def login(self) -> None:
         if self._rejected:
-            raise FritzAuthError("Invalid username or password")
+            raise FritzLoginError("Invalid username or password")
         url = f"{self._base_url}/login_sid.lua?version=2"
         try:
             async with self._session.get(url, timeout=TIMEOUT) as resp:
@@ -194,11 +198,11 @@ class FritzSmartHomeApi:
                 sid = ET.fromstring(await resp.text()).findtext("SID")
         except (aiohttp.ClientError, TimeoutError, ET.ParseError, ValueError) as err:
             # ValueError: undecodable text or a malformed challenge
-            raise FritzConnectionError(str(err)) from err
+            raise FritzConnectionError(str(err) or "login_sid.lua: no answer in time") from err
 
         if not sid or sid == INVALID_SID:
             self._rejected = True
-            raise FritzAuthError("Invalid username or password")
+            raise FritzLoginError("Invalid username or password")
         self._sid = sid
 
     async def _request(self, method: str, path: str, payload: dict | None = None) -> Any:

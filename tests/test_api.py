@@ -11,6 +11,7 @@ from custom_components.fritzbox_thermostat_presets.api import (
     FritzAuthError,
     FritzConnectionError,
     FritzLoginBlockedError,
+    FritzLoginError,
     FritzRequestError,
     FritzSmartHomeApi,
     _solve_pbkdf2_challenge,
@@ -551,3 +552,21 @@ async def test_server_error_is_shortened(hass: HomeAssistant, aioclient_mock: Ai
 
     assert describe_error(excinfo.value) == "HTTP 500: " + "x" * 300 + "…"
     assert len(str(excinfo.value)) < 450
+
+
+async def test_login_timeout_names_the_reason(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(LOGIN_URL, exc=TimeoutError())
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError, match="no answer in time"):
+        await api.login()
+
+
+async def test_rejected_login_is_told_apart_from_missing_rights(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(LOGIN_URL, text=CHALLENGE_XML)
+    aioclient_mock.post(LOGIN_URL, text=CHALLENGE_XML)
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "wrong")
+    for _ in range(2):
+        with pytest.raises(FritzLoginError):
+            await api.get_unit_config(UID)

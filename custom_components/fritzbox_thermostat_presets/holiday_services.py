@@ -123,14 +123,13 @@ async def _async_change(hass: HomeAssistant, call: ServiceCall, planner: Planner
 
     Returns the number of thermostats with a change.
     """
-    thermostats = _resolve_thermostats(hass, call)
+    thermostats, errors = _resolve_thermostats(hass, call)
     runtimes: list[RuntimeData] = []
     for thermostat in thermostats:
         if thermostat.runtime not in runtimes:
             runtimes.append(thermostat.runtime)
     runtimes.sort(key=lambda runtime: runtime.schedule.config_entry.entry_id)
 
-    errors: list[tuple[Thermostat, FritzError]] = []
     changed = 0
     written = False
     try:

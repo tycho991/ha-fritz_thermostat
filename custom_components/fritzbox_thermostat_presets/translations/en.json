@@ -93,6 +93,9 @@
     }
   },
   "exceptions": {
+    "login_rejected": {
+      "message": "The FRITZ!Box rejected the user name or password. Log in again in the integration."
+    },
     "missing_rights": {
       "message": "Access denied. The Fritzbox user needs the right 'FRITZ!Box settings' to change temperatures."
     },

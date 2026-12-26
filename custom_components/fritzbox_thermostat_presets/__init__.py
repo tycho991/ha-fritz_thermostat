@@ -92,7 +92,10 @@ async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: ThermostatPresetsConfigEntry, device: dr.DeviceEntry
 ) -> bool:
     """Allow deleting a device only if the Fritzbox no longer reports it as a thermostat."""
-    ains = {unit.get("ain", uid) for uid, unit in (entry.runtime_data.presets.data or {}).items()}
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is None:  # not loaded: what the box reports is unknown
+        return False
+    ains = {unit.get("ain", uid) for uid, unit in (runtime.presets.data or {}).items()}
     return not device_ains(device) & ains
 
 

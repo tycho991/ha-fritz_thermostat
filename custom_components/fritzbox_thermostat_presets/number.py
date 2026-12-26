@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import FritzAuthError, FritzError, describe_error
+from .api import FritzAuthError, FritzError, FritzLoginError, describe_error
 from .const import DOMAIN, MAX_TEMPERATURE, MIN_TEMPERATURE, TEMPERATURE_STEP
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator, holiday_config
 from .entity import ScheduleEntity, async_add_thermostat_entities, thermostat_device_info
@@ -69,8 +69,12 @@ class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], Nu
         return temperature.get("celsius")
 
     async def async_set_native_value(self, value: float) -> None:
+        # Home Assistant only checks the limits, not the step
+        value = round_temperature(value, TEMPERATURE_STEP)
         try:
             await self.coordinator.api.set_temperature(self._uid, self._api_key, value)
+        except FritzLoginError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="login_rejected") from err
         except FritzAuthError as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="missing_rights") from err
         except FritzError as err:
@@ -103,26 +107,36 @@ class HolidayTemperatureNumber(ScheduleEntity, NumberEntity):
         api = self.coordinator.presets.api
         # Home Assistant only checks the limits, not the step
         value = round_temperature(value, TEMPERATURE_STEP)
-        async with self.coordinator.holiday_lock:
-            try:
-                # Read live and send the periods along unchanged
-                periods = holiday_config(await api.get_unit_config(self._uid)).get("periods") or []
-                if periods:
-                    entries = [{"startTime": period["startTime"], "endTime": period["endTime"]} for period in periods]
-                    await api.set_holiday_periods(self._uid, entries, value)
-            except FritzAuthError as err:
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="holiday_missing_rights",
-                    translation_placeholders={"thermostats": self.thermostat_name},
-                ) from err
-            except FritzError as err:
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="holiday_temperature_failed",
-                    translation_placeholders={"thermostat": self.thermostat_name, "error": describe_error(err)},
-                ) from err
-            # Without periods the box would drop the temperature: only remember it for the next holiday
-            await self.coordinator.async_remember_holidays(self._uid, temperature=value)
-        # Also without periods: the polled data may still hold periods that were deleted on the box
-        await self.coordinator.async_refresh()
+        reached_box = False
+        try:
+            async with self.coordinator.holiday_lock:
+                try:
+                    # Read live and send the periods along unchanged
+                    periods = holiday_config(await api.get_unit_config(self._uid)).get("periods") or []
+                    reached_box = True
+                    if periods:
+                        entries = [
+                            {"startTime": period["startTime"], "endTime": period["endTime"]} for period in periods
+                        ]
+                        await api.set_holiday_periods(self._uid, entries, value)
+                except FritzLoginError as err:
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="login_rejected") from err
+                except FritzAuthError as err:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="holiday_missing_rights",
+                        translation_placeholders={"thermostats": self.thermostat_name},
+                    ) from err
+                except FritzError as err:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="holiday_temperature_failed",
+                        translation_placeholders={"thermostat": self.thermostat_name, "error": describe_error(err)},
+                    ) from err
+                # Without periods the box would drop the temperature: only remember it for the next holiday
+                await self.coordinator.async_remember_holidays(self._uid, temperature=value)
+        finally:
+            # Also without periods: the polled data may still hold periods deleted on the box. Also after
+            # a failed write: after a timeout the box may have applied it
+            if reached_box:
+                await self.coordinator.async_refresh()

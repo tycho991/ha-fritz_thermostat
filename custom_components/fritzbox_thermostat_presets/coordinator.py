@@ -229,11 +229,12 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         return config
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        previous = self.data or {}
         data: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
         # Holds while reading: a holiday action must not change the periods between read and cleanup
         async with self.holiday_lock:
+            # Only now: a poll that ran while this one waited has stored newer data
+            previous = self.data or {}
             # One after another: the FRITZ!Box is no big server
             for uid in self.presets.data or {}:
                 try:
@@ -249,9 +250,10 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 self._last_read[uid] = dt_util.utcnow()
                 # Only fresh data is cleaned up: never write based on an old configuration
                 data[uid] = await self._async_delete_ended(uid, config)
-        if errors and not data:
-            raise UpdateFailed("; ".join(errors))
-        await self._async_remember(data)
+            if errors and not data:
+                raise UpdateFailed("; ".join(errors))
+            # Still locked: the next poll must find this data as soon as it gets the lock
+            await self._async_remember(data)
         return data
 
     def _name(self, uid: str) -> str:

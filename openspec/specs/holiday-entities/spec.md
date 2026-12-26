@@ -18,7 +18,7 @@ Die Integration MUST für jeden Heizkörperregler einen Binary Sensor *Urlaub ak
 - **THEN** ist der Binary Sensor aus
 
 ### Requirement: Attribute des Binary Sensors
-Der Binary Sensor MUST die Zeiträume des Thermostats als Attribut `periods` bereitstellen: eine nach Beginn sortierte Liste mit `start` und `end`, jeweils Datum und Uhrzeit mit Zeitzone im zugeordneten Jahr. Das Attribut `temperature` MUST die auf der Box hinterlegte Urlaubstemperatur in °C enthalten oder leer sein, wenn keine hinterlegt ist.
+Der Binary Sensor MUST die Zeiträume des Thermostats als Attribut `periods` bereitstellen: eine nach Beginn sortierte Liste mit `start` und `end`, jeweils Datum und Uhrzeit mit Zeitzone im zugeordneten Jahr. Das Attribut `temperature` MUST die auf der Box hinterlegte Urlaubstemperatur in °C enthalten oder leer sein, wenn keine hinterlegt ist. Ist die Konfiguration des Thermostats nicht aktuell lesbar, MUST beide Attribute leer (`null`) sein.
 
 #### Scenario: Geplanter Urlaub
 - **WHEN** das Thermostat einen Zeitraum vom 20. Dezember 2026 08:00 bis 4. Januar 2027 00:00 mit 16 °C hat
@@ -27,6 +27,10 @@ Der Binary Sensor MUST die Zeiträume des Thermostats als Attribut `periods` ber
 #### Scenario: Keine Zeiträume
 - **WHEN** das Thermostat keine Zeiträume hat
 - **THEN** ist `periods` eine leere Liste und `temperature` leer
+
+#### Scenario: Thermostat nicht mehr lesbar
+- **WHEN** die Konfiguration eines Thermostats mit einem Urlaub seit mehr als 25 Minuten nicht gelesen werden konnte
+- **THEN** sind `periods` und `temperature` leer (`null`)
 
 ### Requirement: Aktualität des Binary Sensors
 Der Zustand MUST mit der regelmäßigen Abfrage der Übersicht aktualisiert werden, die Attribute mit der Abfrage der Unit-Konfiguration. Nach einer Urlaubsaktion MUST beides sofort aktualisiert werden.
@@ -64,6 +68,10 @@ Wird die Number gesetzt, MUST die Integration die Temperatur als zuletzt bekannt
 #### Scenario: Fehlende Rechte
 - **WHEN** die Box das Schreiben mangels Rechten ablehnt
 - **THEN** weist die Meldung auf das Recht *FRITZ!Box Einstellungen* hin
+
+#### Scenario: Zeiträume wurden in der Fritzbox gelöscht
+- **WHEN** die letzte Abfrage noch einen Zeitraum mit 16 °C enthält, er in der Fritzbox gelöscht wurde und die Number auf 18 gesetzt wird
+- **THEN** zeigt die Number 18
 
 ### Requirement: Urlaub in den Diagnostics
 Die Diagnostics MUST je Thermostat die Urlaubszeiträume, wie die Box sie meldet, die gemerkte Jahreszuordnung und die zuletzt bekannte Urlaubstemperatur enthalten.

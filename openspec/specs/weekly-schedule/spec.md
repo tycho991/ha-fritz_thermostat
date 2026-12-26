@@ -87,7 +87,7 @@ Beide Aktionen MUST Thermostate über Gerät, Bereich oder eine Entität der Int
 - **THEN** wirkt die Aktion auf den Heizkörperregler
 
 ### Requirement: Wochenplan lesen
-Die Aktion `get_schedule` MUST für jeden Ziel-Thermostat den aktuellen Stand direkt von der Box lesen und als Antwortdaten liefern: je Gerät Name, Aktiv-Status des Zeitplans (`enabled`) und Plan im Tagesformat. Das Ausgabeformat MUST ohne Änderung als Eingabe für `set_schedule` taugen.
+Die Aktion `get_schedule` MUST für jeden Ziel-Thermostat den aktuellen Stand direkt von der Box lesen und als Antwortdaten liefern: je Gerät Name, Aktiv-Status des Zeitplans (`enabled`) und Plan im Tagesformat. Das Ausgabeformat MUST ohne Änderung als Eingabe für `set_schedule` taugen. Ist nur ein Teil der Ziele lesbar, MUST die Antwort diese liefern und die übrigen unter `failed.<device_id>` mit `name` und `error` nennen.
 
 #### Scenario: Plan eines Thermostats abfragen
 - **WHEN** `get_schedule` mit dem Bad-Thermostat als Ziel aufgerufen wird
@@ -100,6 +100,14 @@ Die Aktion `get_schedule` MUST für jeden Ziel-Thermostat den aktuellen Stand di
 #### Scenario: Plan auf ein anderes Thermostat kopieren
 - **WHEN** der `schedule` aus der Antwort von `get_schedule` unverändert an `set_schedule` für ein anderes Thermostat übergeben wird
 - **THEN** hat das andere Thermostat danach denselben Wochenplan
+
+#### Scenario: Ein Thermostat von mehreren nicht lesbar
+- **WHEN** `get_schedule` zwei Thermostate als Ziel hat und eines nicht antwortet
+- **THEN** enthält die Antwort den Plan des anderen unter `thermostats` und das nicht lesbare unter `failed`
+
+#### Scenario: Kein Thermostat lesbar
+- **WHEN** keines der Ziele gelesen werden kann
+- **THEN** schlägt die Aktion mit einer Meldung fehl, die die Thermostate nennt
 
 ### Requirement: Wochenplan ersetzen
 Die Aktion `set_schedule` MUST den kompletten Wochenplan jedes Ziel-Thermostats durch den übergebenen Plan ersetzen und den Zeitplan dabei aktivieren (`timerMode` `weekly`). Komfort- und Eco-Temperatur sowie andere Einstellungen des Thermostats MUST unverändert bleiben.
@@ -127,8 +135,12 @@ Vor dem Schreiben MUST die Integration den bisherigen Plan jedes Ziel-Thermostat
 - **WHEN** der `schedule` aus `previous.<device_id>` erneut an `set_schedule` übergeben wird
 - **THEN** ist der ursprüngliche Plan wiederhergestellt
 
+#### Scenario: Sicherung bei Teilfehler
+- **WHEN** `set_schedule` mit Antwort für zwei Thermostate aufgerufen wird und das Schreiben auf eines scheitert
+- **THEN** enthält die Antwort den alten Plan des beschriebenen unter `previous` und das gescheiterte unter `failed`
+
 ### Requirement: Fehlermeldungen
-Fehler der Box MUST als lesbare Meldung in Home Assistant erscheinen, nicht nur im Log. Bei mehreren Zielen MUST ein Fehler an einem Thermostat die übrigen nicht verhindern; die Meldung MUST die betroffenen Thermostate nennen.
+Fehler der Box MUST als lesbare Meldung in Home Assistant erscheinen, nicht nur im Log. Bei mehreren Zielen MUST ein Fehler an einem Thermostat die übrigen nicht verhindern; die Meldung MUST die betroffenen Thermostate nennen. Ist eine Antwort angefordert und mindestens ein Ziel gelungen, MUST die Antwort die gescheiterten unter `failed` nennen, statt die Aktion scheitern zu lassen.
 
 #### Scenario: Box lehnt Plan ab
 - **WHEN** die Box auf das Schreiben mit HTTP 400 antwortet
@@ -139,7 +151,7 @@ Fehler der Box MUST als lesbare Meldung in Home Assistant erscheinen, nicht nur 
 - **THEN** schlägt die Aktion mit dem Hinweis auf das Recht *FRITZ!Box Einstellungen* fehl
 
 #### Scenario: Ein Ziel von mehreren scheitert
-- **WHEN** `set_schedule` zwei Thermostate als Ziel hat und das Schreiben auf eines scheitert
+- **WHEN** `set_schedule` ohne Antwort zwei Thermostate als Ziel hat und das Schreiben auf eines scheitert
 - **THEN** ist der Plan auf dem anderen geschrieben und die Fehlermeldung nennt nur das gescheiterte
 
 ### Requirement: Aktualität der Zeitplan-Daten
@@ -156,3 +168,10 @@ Die Integration MUST die Zeitplan-Daten aller Heizkörperregler regelmäßig, sp
 #### Scenario: Diagnosedaten enthalten den Timer
 - **WHEN** die Diagnosedaten der Integration heruntergeladen werden
 - **THEN** enthalten sie je Heizkörperregler das `timer`-Objekt, Zugangsdaten bleiben geschwärzt
+
+### Requirement: Kein verschränktes Schreiben des Timers
+`set_schedule` und der Schalter *Zeitplan aktiv* MUST je Config-Entry das Lesen und das folgende Schreiben eines Timers abschließen, bevor ein anderer Aufruf den Timer liest, sodass keiner einen Stand zurückschreibt, den der andere gerade ersetzt.
+
+#### Scenario: Plan speichern während des Einschaltens
+- **WHEN** der Schalter eingeschaltet wird und, während er den Timer liest, `set_schedule` einen neuen Plan schreibt
+- **THEN** ist danach der neue Plan auf der Box

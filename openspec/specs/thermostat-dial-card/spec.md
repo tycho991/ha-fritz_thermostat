@@ -180,3 +180,14 @@ Verlässt der Nutzer die Ansicht, während der Dialog offen ist, MUST die Karte 
 #### Scenario: Ungespeicherte Änderungen
 - **WHEN** im Dialog ein Block verschoben, die Ansicht verlassen und wieder geöffnet wird, ohne die Seite neu zu laden
 - **THEN** markiert das Symbol die ungespeicherten Änderungen, und der Dialog zeigt den verschobenen Block
+
+### Requirement: Höhe im Abschnitts-Layout
+Die Karte MUST im Abschnitts-Layout innerhalb der ihr zugewiesenen Höhe bleiben, vom ersten Anzeigen an und nach Zustandsänderungen, und darf keine benachbarte Karte überdecken.
+
+#### Scenario: Antippen
+- **WHEN** die Karte im Abschnitts-Layout auf einem schmalen Bildschirm angetippt wird und sich ein Zustand ändert
+- **THEN** ragt sie nicht in den Abschnitt darunter
+
+#### Scenario: Mit Hinweistext
+- **WHEN** die Karte den Hinweis anzeigt, dass kein Wochenplan gefunden wurde
+- **THEN** liegen Hinweis und Thermostatkarte innerhalb der Höhe, und die Knöpfe der Thermostatkarte bleiben sichtbar

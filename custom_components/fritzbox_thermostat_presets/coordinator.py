@@ -21,6 +21,7 @@ from .api import (
     FritzError,
     FritzSmartHomeApi,
     device_details,
+    group_identifiers,
     groups_from_units,
     thermostats_from_units,
 )
@@ -65,6 +66,8 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
         self.api = api
         # Names of the Fritzbox groups keyed by UID; groups get no devices of their own
         self.groups: dict[str, str] = {}
+        # UIDs and AINs of the groups, to recognize their devices of older versions
+        self.group_ids: set[str] = set()
         # Time of the last successful poll, and whether an outage within the limit is being logged
         self._last_success: datetime | None = None
         self._outage_logged = False
@@ -94,6 +97,7 @@ class ThermostatPresetsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any
             self._outage_logged = False
         self._last_success = dt_util.utcnow()
         self.groups = groups_from_units(units)
+        self.group_ids = group_identifiers(units)
         return thermostats_from_units(units)
 
 

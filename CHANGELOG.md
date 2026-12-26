@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The holiday sensor showed outdated periods of a thermostat that could not be read for more than
   25 minutes. `periods` is now empty (`null`) then, and the card says "Not available".
 - A rejected comfort or eco temperature put the whole answer of the FRITZ!Box into the message.
+- Old devices of Fritzbox groups are removed even if the AIN of a group differs from its UID.
 
 ## [0.7.0] - 2026-12-07
 

@@ -86,8 +86,10 @@ def _async_remove_group_devices(
 ) -> None:
     """Remove devices that older versions created for Fritzbox groups the box still reports."""
     dev_reg = dr.async_get(hass)
+    thermostats = {unit.get("ain", uid) for uid, unit in presets.data.items()}
     for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-        if device_ains(device) & presets.groups.keys():
+        ains = device_ains(device)
+        if ains & presets.group_ids and not ains & thermostats:
             LOGGER.info("Removing device %s: Fritzbox groups are no devices any more", device.name)
             # Home Assistant deletes the device and its entities once no config entry uses it
             dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)

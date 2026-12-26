@@ -376,3 +376,10 @@ Linie, Uhrzeit und Hervorhebung des Tages MUST keine Eingaben annehmen. Das Weit
 #### Scenario: Fokus bleibt
 - **WHEN** ein Block den Tastaturfokus hat und eine volle Minute vergeht
 - **THEN** hat derselbe Block weiter den Fokus
+
+### Requirement: Unbekannte Urlaubszeiträume
+Sind die Zeiträume eines Thermostats unbekannt, MUST die Karte „nicht verfügbar“ anzeigen und nicht, dass kein Urlaub geplant ist.
+
+#### Scenario: Zeiträume unbekannt
+- **WHEN** das Attribut `periods` des Binary Sensors leer (`null`) ist
+- **THEN** zeigen Urlaubs-Chip und Urlaubsliste „nicht verfügbar“

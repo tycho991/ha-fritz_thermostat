@@ -28,6 +28,10 @@ Hat eine frühere Version der Integration Geräte für Gruppen angelegt, die die
 - **WHEN** Home Assistant ein Gerät der Integration für eine Gruppe kennt, die die Box nicht mehr meldet
 - **THEN** bleibt das Gerät nicht verfügbar stehen und lässt sich über *Gerät löschen* entfernen
 
+#### Scenario: Gruppe mit abweichender AIN
+- **WHEN** die Box eine Gruppe meldet, deren AIN von ihrer UID abweicht, und ein Gerät mit dieser AIN aus einer früheren Version besteht
+- **THEN** wird das Gerät beim Einrichten entfernt
+
 ### Requirement: Nicht mehr gemeldete Geräte lassen sich löschen
 Meldet die Box einen Regler nicht mehr, MUST sich sein Gerät in Home Assistant über *Gerät löschen* entfernen lassen. Für einen Regler, den die Box weiter meldet, MUST das Löschen abgelehnt werden.
 

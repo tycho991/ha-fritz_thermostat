@@ -56,7 +56,10 @@ const ICON_INFO =
   "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z";
 
 const STYLE = `
-  :host { display: block; position: relative; }
+  /* A sections view gives the card a fixed height: pass it on to Home Assistant's card */
+  :host { display: flex; flex-direction: column; height: 100%; position: relative; }
+  .host { flex: 1 1 auto; min-height: 0; }
+  .host > * { display: block; height: 100%; }
   [hidden] { display: none !important; }
   .schedule {
     position: absolute; top: 0; inset-inline-start: 0; z-index: 1;
@@ -289,7 +292,14 @@ class FritzThermostatDial extends HTMLElement {
   }
 
   getGridOptions() {
-    return this._card?.getGridOptions?.() || { columns: 12, rows: "auto", min_columns: 6 };
+    const options = this._card?.getGridOptions?.() || { columns: 12, rows: "auto", min_columns: 6 };
+    if (this._hint.hidden || typeof options.rows !== "number") return options;
+    // The hint gets a row of its own: a smaller card would hide its buttons
+    return { ...options, rows: options.rows + 1, ...(options.min_rows ? { min_rows: options.min_rows + 1 } : {}) };
+  }
+
+  _layoutChanged() {
+    this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
   }
 
   _t(key, values) {
@@ -346,6 +356,10 @@ class FritzThermostatDial extends HTMLElement {
       if (this._preview !== undefined) card.preview = this._preview;
       this._card = card;
       this._host.replaceChildren(card);
+      // The layout asked for the grid options before the card existed: let it ask again
+      window.customElements.whenDefined(card.localName).then(() => {
+        if (this._card === card) this._layoutChanged();
+      });
     } finally {
       this._building = false;
     }
@@ -411,7 +425,9 @@ class FritzThermostatDial extends HTMLElement {
     const invalid = !this._pending && match.reason === "invalid" && !this._button.hidden;
     const hint = invalid ? this._t("invalidSchedule", { entity: match.invalid }) : "";
     this._hint.textContent = hint;
+    if (this._hint.hidden === !hint) return;
     this._hint.hidden = !hint;
+    this._layoutChanged();
   }
 
   // --- Dialog -----------------------------------------------------------------------------------

@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- In a sections view the dial card grew over the card below after the first tap, so that its buttons
+  could not be used.
 - Switching the weekly schedule on or off while `set_schedule` runs could write the old plan back.
 - A broken entry in the timer of the FRITZ!Box stopped the schedule sensor and `get_schedule`.
 - The holiday temperature could keep showing its old value after the periods had been deleted in the

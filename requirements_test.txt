@@ -1,1 +1,4 @@
 pytest-homeassistant-custom-component
+# home-assistant-bluetooth accepts any habluetooth; 8+ lacks what the test plugin patches
+# (HA 2026.10 itself pins 7.1.2)
+habluetooth<8

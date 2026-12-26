@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- In a sections view the dial card grew over the card below after the first tap, so that its buttons
+  could not be used.
+
 ## [0.7.0] - 2026-12-07
 
 ### Added

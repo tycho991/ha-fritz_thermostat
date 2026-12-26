@@ -12,7 +12,7 @@ from custom_components.fritzbox_thermostat_presets import async_remove_config_en
 from custom_components.fritzbox_thermostat_presets.api import FritzConnectionError
 from custom_components.fritzbox_thermostat_presets.const import DOMAIN
 
-from .conftest import GROUP_UID, UID
+from .conftest import GROUP, GROUP_UID, THERMOSTAT, UID
 
 
 def thermostat_device(device_registry: dr.DeviceRegistry, entry: MockConfigEntry) -> dr.DeviceEntry:
@@ -107,3 +107,23 @@ async def test_remove_device_only_if_not_reported(
     assert not await async_remove_config_entry_device(hass, config_entry, thermostat)
     assert await async_remove_config_entry_device(hass, config_entry, gone)
     assert await async_remove_config_entry_device(hass, config_entry, deleted_group)
+
+
+async def test_removes_device_of_group_with_other_ain(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """The API does not promise that AIN and UID of a group are equal; older versions used the AIN."""
+    mock_api.get_units.side_effect = lambda: [THERMOSTAT, {**GROUP, "ain": "grp000000"}]
+    config_entry.add_to_hass(hass)
+    group_device = device_registry.async_get_or_create(
+        config_entry_id=config_entry.entry_id, identifiers={(DOMAIN, "grp000000")}, name="Ground floor"
+    )
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert device_registry.async_get(group_device.id) is None
+    assert thermostat_device(device_registry, config_entry)

@@ -116,6 +116,12 @@ def groups_from_units(units: list[dict[str, Any]]) -> dict[str, str]:
     return {unit["UID"]: _unit_name(unit) or unit["UID"] for unit in units if is_group_unit(unit)}
 
 
+def group_identifiers(units: list[dict[str, Any]]) -> set[str]:
+    """UIDs and AINs of the group units: older versions identified their devices by AIN, else UID."""
+    groups = [unit for unit in units if is_group_unit(unit)]
+    return {unit["UID"] for unit in groups} | {unit["ain"] for unit in groups if unit.get("ain")}
+
+
 def device_details(device: dict[str, Any]) -> dict[str, str]:
     """Manufacturer, model, model ID and firmware of a device of overview/devices, as device registry fields.
 

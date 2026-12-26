@@ -5,10 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `set_schedule` with a response no longer fails when only some thermostats could not be written: it
+  returns `previous` for the written ones and `failed` for the others, so the backup is not lost.
+  `get_schedule` returns the readable thermostats and lists the others under `failed`.
+
 ### Fixed
 
 - In a sections view the dial card grew over the card below after the first tap, so that its buttons
   could not be used.
+- Switching the weekly schedule on or off while `set_schedule` runs could write the old plan back.
+- A broken entry in the timer of the FRITZ!Box stopped the schedule sensor and `get_schedule`.
+- The holiday temperature could keep showing its old value after the periods had been deleted in the
+  FRITZ!Box user interface.
+- The holiday sensor showed outdated periods of a thermostat that could not be read for more than
+  25 minutes. `periods` is now empty (`null`) then, and the card says "Not available".
+- A rejected comfort or eco temperature put the whole answer of the FRITZ!Box into the message.
+- Old devices of Fritzbox groups are removed even if the AIN of a group differs from its UID.
 
 ## [0.7.0] - 2026-12-07
 

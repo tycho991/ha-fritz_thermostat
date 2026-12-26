@@ -325,6 +325,13 @@ Der vorherige Plan kommt als `previous.<device_id>` zurück und steht im Log. Zu
 geht, indem man `sicherung.previous.<device_id>.schedule` wieder an `set_schedule` übergibt.
 Komfort- und Eco-Temperatur ändern diese Aktionen nicht.
 
+Scheitert eines von mehreren Thermostaten, werden die übrigen trotzdem gelesen bzw. geschrieben.
+`get_schedule` nennt die gescheiterten dann unter `failed.<device_id>` (`name`, `error`).
+`set_schedule` macht das ebenso, wenn eine Antwort angefordert ist und mindestens ein Plan
+geschrieben wurde, damit `previous` nicht verloren geht. **Prüfe dann `sicherung.failed`:** Die
+Aktion bricht deine Automation nicht ab. Ohne Antwort schlägt sie mit einer Meldung fehl, die die
+Thermostate nennt.
+
 #### Sensor und Schalter für den Zeitplan
 
 `sensor.<thermostat>_zeitplan` zeigt, welche Phase der Plan gerade vorsieht:

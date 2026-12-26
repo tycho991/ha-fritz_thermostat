@@ -326,6 +326,12 @@ The previous schedule is returned as `previous.<device_id>` and written to the l
 restore it by passing `backup.previous.<device_id>.schedule` to `set_schedule` again.
 Comfort and eco temperatures are not changed by these actions.
 
+If one of several thermostats fails, the others are still read or written. `get_schedule` then
+lists the failed ones under `failed.<device_id>` (`name`, `error`). `set_schedule` does the same when
+you ask for a response and at least one schedule was written, so that `previous` is not lost.
+**Check `backup.failed` in that case:** the action does not stop your automation. Without a response
+it fails with a message naming the thermostats.
+
 #### Schedule sensor and switch
 
 `sensor.<thermostat>_schedule` shows which phase the schedule plans right now:

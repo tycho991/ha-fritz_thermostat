@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 from typing import Any
 from unittest.mock import AsyncMock
@@ -15,6 +16,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, FritzRequestError
+from custom_components.fritzbox_thermostat_presets.const import DOMAIN
 from custom_components.fritzbox_thermostat_presets.schedule import WEEKDAYS
 
 from .conftest import UID, load_unit_config
@@ -201,3 +203,39 @@ async def test_box_rejects(hass: HomeAssistant, mock_api: AsyncMock, config_entr
         "error": "HTTP 400: invalid timer (timer->timerMode)",
     }
     assert hass.states.get(SWITCH).state == STATE_ON
+
+
+async def test_set_schedule_during_switching_is_not_overwritten(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, entity_registry: er.EntityRegistry
+) -> None:
+    """set_schedule waits until the switch has written back the list it read."""
+    box = FakeBox("disabled")
+    await setup_box(hass, mock_api, config_entry, box)
+    reading, release = asyncio.Event(), asyncio.Event()
+
+    async def slow_read(uid: str) -> dict[str, Any]:
+        config = box.get_unit_config(uid)
+        if not reading.is_set():
+            reading.set()
+            await release.wait()
+        return config
+
+    mock_api.get_unit_config.side_effect = slow_read
+    mock_api.set_weekly_timer.side_effect = lambda uid, entries: box.set_timer(uid, "weekly", entries)
+    turn_on = hass.async_create_task(switch(hass, SERVICE_TURN_ON))
+    await reading.wait()
+    plan = {day: ["10:00-12:00"] if day == "tuesday" else [] for day in WEEKDAYS}
+    device_id = entity_registry.async_get(SWITCH).device_id
+    write = hass.async_create_task(
+        hass.services.async_call(DOMAIN, "set_schedule", {"device_id": device_id, "schedule": plan}, blocking=True)
+    )
+    for _ in range(20):
+        await asyncio.sleep(0)
+    release.set()
+    await turn_on
+    await write
+
+    assert box.timer["weekly"] == [
+        {"time": 2040, "temperaturePreset": "comfort"},
+        {"time": 2160, "temperaturePreset": "reduced"},
+    ]

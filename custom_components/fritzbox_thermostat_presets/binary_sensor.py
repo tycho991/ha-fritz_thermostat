@@ -15,7 +15,7 @@ from .coordinator import (
     ThermostatPresetsCoordinator,
     box_holiday_temperature,
 )
-from .entity import thermostat_device_info
+from .entity import async_add_thermostat_entities, thermostat_device_info
 
 ATTR_PERIODS = "periods"
 ATTR_TEMPERATURE = "temperature"
@@ -27,7 +27,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     runtime = entry.runtime_data
-    async_add_entities(HolidayActiveSensor(runtime.presets, runtime.schedule, uid) for uid in runtime.presets.data)
+    async_add_thermostat_entities(
+        entry, async_add_entities, lambda uid: [HolidayActiveSensor(runtime.presets, runtime.schedule, uid)]
+    )
 
 
 class HolidayActiveSensor(CoordinatorEntity[ThermostatPresetsCoordinator], BinarySensorEntity):

@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN, MAX_TEMPERATURE, MIN_TEMPERATURE, TEMPERATURE_STEP
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator, holiday_config
-from .entity import ScheduleEntity, thermostat_device_info
+from .entity import ScheduleEntity, async_add_thermostat_entities, thermostat_device_info
 
 # translation_key -> field in thermostatInterface
 TEMPERATURE_KEYS = {
@@ -26,13 +26,15 @@ async def async_setup_entry(
     entry: ThermostatPresetsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = entry.runtime_data.presets
-    async_add_entities(
-        ThermostatPresetNumber(coordinator, uid, translation_key, api_key)
-        for uid in coordinator.data
-        for translation_key, api_key in TEMPERATURE_KEYS.items()
+    runtime = entry.runtime_data
+    async_add_thermostat_entities(
+        entry,
+        async_add_entities,
+        lambda uid: [
+            *(ThermostatPresetNumber(runtime.presets, uid, key, api_key) for key, api_key in TEMPERATURE_KEYS.items()),
+            HolidayTemperatureNumber(runtime.schedule, uid),
+        ],
     )
-    async_add_entities(HolidayTemperatureNumber(entry.runtime_data.schedule, uid) for uid in coordinator.data)
 
 
 class ThermostatPresetNumber(CoordinatorEntity[ThermostatPresetsCoordinator], NumberEntity):

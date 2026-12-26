@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry
-from .entity import ScheduleEntity
+from .entity import ScheduleEntity, async_add_thermostat_entities
 from .schedule import valid_weekly
 
 
@@ -23,7 +23,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     runtime = entry.runtime_data
-    async_add_entities(ScheduleSwitch(runtime.schedule, uid) for uid in runtime.presets.data)
+    async_add_thermostat_entities(entry, async_add_entities, lambda uid: [ScheduleSwitch(runtime.schedule, uid)])
 
 
 class ScheduleSwitch(ScheduleEntity, SwitchEntity):

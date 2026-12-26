@@ -49,6 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
     # Timer data is optional for comfort/eco: a failure here must not block the setup
     schedule = ScheduleCoordinator(hass, entry, presets)
     await schedule.async_load_remembered()
+    loaded = set(presets.data)
     await schedule.async_refresh()
     # A coordinator only polls while it has listeners; no entity uses the timer data yet
     entry.async_on_unload(schedule.async_add_listener(lambda: None))
@@ -59,6 +60,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
     # The devices exist only now; every poll of the box writes model and firmware to them
     entry.async_on_unload(devices.async_add_listener(devices.async_update_device_registry))
     await devices.async_refresh()
+
+    async def load_details() -> None:
+        await schedule.async_refresh()
+        await devices.async_refresh()
+
+    @callback
+    def load_new_thermostats() -> None:
+        """Do not leave the schedule and model of a new thermostat empty until the next regular poll."""
+        if new := presets.data.keys() - loaded:
+            loaded.update(new)
+            entry.async_create_task(hass, load_details(), "load new thermostats")
+
+    load_new_thermostats()
+    entry.async_on_unload(presets.async_add_listener(load_new_thermostats))
     return True
 
 

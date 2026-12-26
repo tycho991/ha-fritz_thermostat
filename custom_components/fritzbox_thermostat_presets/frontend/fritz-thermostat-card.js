@@ -72,6 +72,7 @@ const TEXTS = {
     addHoliday: "Plan holiday",
     temperature: "Temperature",
     temperatureOptional: "optional, otherwise {value} °C",
+    temperatureUnknown: "optional, otherwise the last known one",
     temperatureRequired: "required: no holiday temperature known yet",
     allRooms: "for all rooms",
     add: "Add",
@@ -136,6 +137,7 @@ const TEXTS = {
     addHoliday: "Urlaub planen",
     temperature: "Temperatur",
     temperatureOptional: "optional, sonst {value} °C",
+    temperatureUnknown: "optional, sonst die zuletzt bekannte",
     temperatureRequired: "Pflicht: noch keine Urlaubstemperatur bekannt",
     allRooms: "für alle Räume",
     add: "Hinzufügen",
@@ -701,6 +703,10 @@ class FritzThermostatCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    if (this.hasUnsavedChanges !== !!this._unsavedReported) {
+      this._unsavedReported = this.hasUnsavedChanges;
+      this.dispatchEvent(new CustomEvent("fritz-unsaved-changed")); // for the dial card
+    }
     const parts = {};
     const room = this._room;
     parts.header = this._renderHeader();
@@ -1013,6 +1019,11 @@ class FritzThermostatCard extends HTMLElement {
     return temperature ?? null;
   }
 
+  /** No temperature is known. Not while the thermostat cannot be read: the integration may remember one. */
+  _holidayTemperatureRequired() {
+    return this._knownHolidayTemperature() === null && Array.isArray(this._state("holiday")?.attributes?.periods);
+  }
+
   _renderHoliday() {
     const holiday = this._state("holiday");
     if (!holiday) return "";
@@ -1049,8 +1060,9 @@ class FritzThermostatCard extends HTMLElement {
 
     const known = this._knownHolidayTemperature();
     const form = this._holidayForm;
-    const required = known === null;
-    const hint = required ? this._t("temperatureRequired") : this._t("temperatureOptional", { value: known });
+    const required = this._holidayTemperatureRequired();
+    let hint = this._t("temperatureOptional", { value: known });
+    if (known === null) hint = this._t(required ? "temperatureRequired" : "temperatureUnknown");
     const temperatureState = this._state("holidayTemperature")?.attributes || {};
     const addDisabled = this._busy || (required && form.temperature === "");
     const add = `<h3>${esc(this._t("addHoliday"))}</h3>
@@ -1295,7 +1307,7 @@ class FritzThermostatCard extends HTMLElement {
       // Keep the typed value without redrawing the field; update the add button only
       const button = this.shadowRoot.querySelector('[data-action="add-holiday"]');
       if (button) {
-        const required = this._knownHolidayTemperature() === null;
+        const required = this._holidayTemperatureRequired();
         button.disabled = this._busy || (required && this._holidayForm.temperature === "");
       }
       this._sections.body = this._renderHoliday();
@@ -1434,10 +1446,13 @@ class FritzThermostatCard extends HTMLElement {
     if (!block) return;
     event.preventDefault();
     element.focus({ preventScroll: true });
+    // The focus can leave a temperature field: its change is sent at once and redraws the grid
+    if (!element.isConnected || !this._editable()) return;
     const part = event.target.closest(".handle")?.dataset.part || "move";
     const rect = track.getBoundingClientRect();
-    this._drag = { element, day, index, part, block, current: block, x: event.clientX, width: rect.width, moved: false };
+    // Before _drag is set: it throws when the pointer is gone, and _drag stops the redrawing
     element.setPointerCapture(event.pointerId);
+    this._drag = { element, day, index, part, block, current: block, x: event.clientX, width: rect.width, moved: false };
     element.classList.add("dragging");
     const move = (moveEvent) => this._onPointerMove(moveEvent);
     const up = (upEvent) => {

@@ -5,6 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Thermostats paired while Home Assistant runs get their device and entities without a reload.
+
+### Changed
+
+- `set_schedule` also returns the old schedule of a thermostat whose write failed, as
+  `failed.<device_id>.previous`, and logs the old schedules as a warning then. After a timeout the
+  FRITZ!Box may have applied the new schedule anyway.
+- The holiday temperature is rounded to 0.5 °C. Values in between made later holiday actions fail.
+
+### Fixed
+
+- After a password change the integration kept logging in with the old password, which could keep the
+  login block of the FRITZ!Box active. Rejected credentials are no longer sent again.
+- A temporary login block of the FRITZ!Box was treated as wrong credentials and stopped the updates
+  until you logged in again. It now counts as a short outage, and the login form names it.
+- Errors with HTTP 5xx put the whole answer of the FRITZ!Box into the message.
+- The thermostat card stopped updating after typing a temperature and then pressing a block.
+- The dial card kept its mark for unsaved changes when the dialog was closed while saving.
+- The calendar icon of the dial card stayed disabled after a single connection error while loading.
+- The holiday form required a temperature while the thermostat could not be read.
+
 ## [0.7.1] - 2026-12-26
 
 ### Changed

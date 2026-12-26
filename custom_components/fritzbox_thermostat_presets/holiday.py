@@ -14,6 +14,7 @@ from calendar import isleap
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
+import math
 from typing import Any
 
 MINUTES_PER_DAY = 24 * 60
@@ -175,6 +176,11 @@ def validate_period(start: datetime, end: datetime, now: datetime) -> None:
 def validate_temperature(celsius: float, minimum: float, maximum: float, step: float) -> None:
     if not minimum <= celsius <= maximum or round(celsius / step, 6) % 1:
         raise HolidayError("holiday_invalid_temperature", temperature=f"{celsius:g}")
+
+
+def round_temperature(celsius: float, step: float) -> float:
+    """Nearest temperature the box accepts; half a step rounds up."""
+    return math.floor(celsius / step + 0.5) * step
 
 
 def _arc(start_time: int, end_time: int) -> tuple[int, int]:

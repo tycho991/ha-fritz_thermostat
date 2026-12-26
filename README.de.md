@@ -332,6 +332,9 @@ geschrieben wurde, damit `previous` nicht verloren geht. **Prüfe dann `sicherun
 Aktion bricht deine Automation nicht ab. Ohne Antwort schlägt sie mit einer Meldung fehl, die die
 Thermostate nennt.
 
+Scheitert das Schreiben, etwa mit einer Zeitüberschreitung, kann die Fritzbox den neuen Plan trotzdem
+übernommen haben. Der alte steht dann unter `failed.<device_id>.previous` und als Warnung im Log.
+
 #### Sensor und Schalter für den Zeitplan
 
 `sensor.<thermostat>_zeitplan` zeigt, welche Phase der Plan gerade vorsieht:

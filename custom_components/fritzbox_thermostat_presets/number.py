@@ -13,6 +13,7 @@ from .api import FritzAuthError, FritzError, describe_error
 from .const import DOMAIN, MAX_TEMPERATURE, MIN_TEMPERATURE, TEMPERATURE_STEP
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry, ThermostatPresetsCoordinator, holiday_config
 from .entity import ScheduleEntity, async_add_thermostat_entities, thermostat_device_info
+from .holiday import round_temperature
 
 # translation_key -> field in thermostatInterface
 TEMPERATURE_KEYS = {
@@ -100,6 +101,8 @@ class HolidayTemperatureNumber(ScheduleEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         api = self.coordinator.presets.api
+        # Home Assistant only checks the limits, not the step
+        value = round_temperature(value, TEMPERATURE_STEP)
         async with self.coordinator.holiday_lock:
             try:
                 # Read live and send the periods along unchanged

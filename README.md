@@ -332,6 +332,9 @@ you ask for a response and at least one schedule was written, so that `previous`
 **Check `backup.failed` in that case:** the action does not stop your automation. Without a response
 it fails with a message naming the thermostats.
 
+If writing failed, for example with a timeout, the Fritzbox may have applied the new schedule anyway.
+The old one is then in `failed.<device_id>.previous`, and as a warning in the log.
+
 #### Schedule sensor and switch
 
 `sensor.<thermostat>_schedule` shows which phase the schedule plans right now:

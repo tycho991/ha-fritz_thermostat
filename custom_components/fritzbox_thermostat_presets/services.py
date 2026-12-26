@@ -77,6 +77,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             ) from err
 
         previous: dict[str, Any] = {}
+        # Every plan a write was attempted on: after a timeout the box may have applied it anyway
+        backups: dict[str, Any] = {}
         errors: list[tuple[Thermostat, FritzError]] = []
         written: list[RuntimeData] = []
         for thermostat in _resolve_thermostats(hass, call):
@@ -86,6 +88,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     # Backup first: never overwrite a schedule we could not save
                     old = {"name": thermostat.name, **schedule_from_config(await api.get_unit_config(thermostat.uid))}
                     LOGGER.info("Previous schedule of %s (%s): %s", thermostat.name, thermostat.uid, old)
+                    backups[thermostat.device_id] = old
                     await api.set_weekly_timer(thermostat.uid, entries)
             except FritzError as err:
                 errors.append((thermostat, err))
@@ -96,10 +99,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
         for runtime in written:
             await runtime.schedule.async_refresh()
+        if errors:
+            # Home Assistant records warnings by default, but not the info above
+            for old in backups.values():
+                LOGGER.warning("Setting a schedule failed; previous schedule of %s: %s", old["name"], old)
         # A failed action has no response: only raise if there is no backup to hand over
         if errors and not (call.return_response and previous):
             _raise_errors(errors, "set_schedule_failed")
-        return _response("previous", previous, errors) if call.return_response else None
+        if not call.return_response:
+            return None
+        response = _response("previous", previous, errors)
+        for device_id, failed in response.get("failed", {}).items():
+            if device_id in backups:
+                failed["previous"] = backups[device_id]
+        return response
 
     hass.services.async_register(
         DOMAIN, SERVICE_GET_SCHEDULE, get_schedule, schema=GET_SCHEDULE_SCHEMA, supports_response=SupportsResponse.ONLY

@@ -25,6 +25,7 @@
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Anmeldung fehlgeschlagen oder fehlende Benutzerrechte",
+      "login_blocked": "Die Fritzbox nimmt nach Fehlversuchen eine Zeit lang keine Anmeldung an. Warte kurz und versuche es erneut.",
       "unknown": "Unerwarteter Fehler"
     },
     "abort": {

@@ -25,6 +25,7 @@
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication or missing user rights",
+      "login_blocked": "The Fritzbox accepts no logins for a while after failed attempts. Wait a moment and try again.",
       "unknown": "Unexpected error"
     },
     "abort": {

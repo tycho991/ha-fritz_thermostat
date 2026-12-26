@@ -822,7 +822,7 @@ class FritzThermostatCard extends HTMLElement {
       const now = Date.now();
       const running = holiday.state === "on" ? model.runningPeriod(periods, now) : null;
       const next = model.nextPeriod(periods, now);
-      let text = this._t("noHoliday");
+      let text = this._t(Array.isArray(holiday.attributes.periods) ? "noHoliday" : "unavailable");
       if (holiday.state === "on") text = running ? this._t("holidayUntil", { time: this._formatMoment(running.end) }) : this._t("running");
       else if (next) text = this._t("holidayFrom", { time: this._formatMoment(next.start) });
       chips += `<button class="chip holiday ${holiday.state === "on" ? "on" : ""}" data-action="tab" data-tab="holiday"><span class="dot"></span>${esc(this._t("holiday"))}: ${esc(text)}</button>`;
@@ -1022,6 +1022,8 @@ class FritzThermostatCard extends HTMLElement {
     const running = model.runningPeriod(periods, now);
     const multi = this._rooms.length > 1 && !this._linked;
 
+    // Not a list: the periods are unknown, which is not the same as none
+    const empty = this._t(Array.isArray(holiday.attributes.periods) ? "noHolidays" : "unavailable");
     const list = periods.length
       ? `<ul class="periods">${periods
           .map((period) => {
@@ -1030,7 +1032,7 @@ class FritzThermostatCard extends HTMLElement {
             return `<li><span class="when">${esc(text)}</span>${badge}<button class="action" data-action="remove-holiday" data-start="${period.start}" ${this._busy ? "disabled" : ""}>${esc(this._t("removeHoliday"))}</button></li>`;
           })
           .join("")}</ul>`
-      : `<div class="notice">${esc(this._t("noHolidays"))}</div>`;
+      : `<div class="notice">${esc(empty)}</div>`;
 
     let absence;
     if (holiday.state === "on") {

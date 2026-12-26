@@ -49,22 +49,23 @@ class ScheduleSwitch(ScheduleEntity, SwitchEntity):
     async def _async_set_enabled(self, enabled: bool) -> None:
         api = self.coordinator.presets.api
         try:
-            # Read live: the polled data can be ten minutes old and must not overwrite a newer schedule
-            config = await api.get_unit_config(self._uid)
-            box_weekly = valid_weekly((config.get("timer") or {}).get("weekly"))
-            if enabled:
-                # The FRITZ!Box may drop the list while disabled; then restore the remembered one
-                weekly = box_weekly or self.coordinator.remembered_weekly(self._uid)
-                if weekly is None:
-                    raise ServiceValidationError(
-                        translation_domain=DOMAIN,
-                        translation_key="no_known_schedule",
-                        translation_placeholders={"thermostat": self.thermostat_name},
-                    )
-                await api.set_timer(self._uid, "weekly", weekly)
-            else:
-                # Send the current list along so the FRITZ!Box has no reason to drop it
-                await api.set_timer(self._uid, "disabled", box_weekly)
+            async with self.coordinator.timer_lock:
+                # Read live: the polled data can be ten minutes old and must not overwrite a newer schedule
+                config = await api.get_unit_config(self._uid)
+                box_weekly = valid_weekly((config.get("timer") or {}).get("weekly"))
+                if enabled:
+                    # The FRITZ!Box may drop the list while disabled; then restore the remembered one
+                    weekly = box_weekly or self.coordinator.remembered_weekly(self._uid)
+                    if weekly is None:
+                        raise ServiceValidationError(
+                            translation_domain=DOMAIN,
+                            translation_key="no_known_schedule",
+                            translation_placeholders={"thermostat": self.thermostat_name},
+                        )
+                    await api.set_timer(self._uid, "weekly", weekly)
+                else:
+                    # Send the current list along so the FRITZ!Box has no reason to drop it
+                    await api.set_timer(self._uid, "disabled", box_weekly)
         except FritzAuthError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

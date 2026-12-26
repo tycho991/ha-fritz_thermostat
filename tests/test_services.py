@@ -183,6 +183,25 @@ async def test_get_schedule_error(hass: HomeAssistant, box: FakeBox, mock_api: A
     assert "Living room: unreachable" in excinfo.value.translation_placeholders["errors"]
 
 
+def fail_reading(box: FakeBox, failing: str) -> Any:
+    async def get_unit_config(uid: str) -> dict[str, Any]:
+        if uid == failing:
+            raise FritzConnectionError("unreachable")
+        return await box.get_unit_config(uid)
+
+    return get_unit_config
+
+
+async def test_get_schedule_one_of_several_unreadable(hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock) -> None:
+    mock_api.get_unit_config.side_effect = fail_reading(box, UID2)
+    living_room, bathroom = device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")
+
+    result = await call(hass, "get_schedule", {"device_id": [living_room, bathroom]})
+
+    assert list(result["thermostats"]) == [living_room]
+    assert result["failed"] == {bathroom: {"name": "Bathroom", "error": "unreachable"}}
+
+
 # --- set_schedule ----------------------------------------------------------------------------
 
 
@@ -305,13 +324,32 @@ async def test_set_schedule_partial_failure(
     mock_api.set_weekly_timer.side_effect = fail_for_bathroom
     targets = [device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")]
     with pytest.raises(HomeAssistantError) as excinfo:
-        await call(hass, "set_schedule", {"device_id": targets, "schedule": PLAN})
+        await call(hass, "set_schedule", {"device_id": targets, "schedule": PLAN}, response=False)
 
     assert excinfo.value.translation_placeholders["errors"] == "Bathroom: HTTP 400: nope"
     assert box.configs[UID]["timer"]["weekly"] == PLAN_ENTRIES
     assert box.configs[UID2]["timer"] == original_bathroom
     # The successful write is refreshed even though the action failed
     assert config_entry.runtime_data.schedule.data[UID]["timer"]["weekly"] == PLAN_ENTRIES
+
+
+async def test_set_schedule_partial_failure_returns_backup(
+    hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock
+) -> None:
+    async def fail_for_bathroom(uid: str, entries: list[dict[str, Any]]) -> None:
+        if uid == UID2:
+            raise FritzRequestError("PUT", "configuration/units/x", 400, "nope")
+        await box.set_weekly_timer(uid, entries)
+
+    mock_api.set_weekly_timer.side_effect = fail_for_bathroom
+    living_room, bathroom = device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")
+    before = (await call(hass, "get_schedule", {"device_id": living_room}))["thermostats"][living_room]
+
+    result = await call(hass, "set_schedule", {"device_id": [living_room, bathroom], "schedule": PLAN})
+
+    assert result["previous"] == {living_room: before}
+    assert result["failed"] == {bathroom: {"name": "Bathroom", "error": "HTTP 400: nope"}}
+    assert box.configs[UID]["timer"]["weekly"] == PLAN_ENTRIES
 
 
 async def test_set_schedule_unreadable_response_of_one_target(
@@ -327,7 +365,7 @@ async def test_set_schedule_unreadable_response_of_one_target(
     mock_api.get_unit_config.side_effect = html_for_living_room
     targets = [device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")]
     with pytest.raises(HomeAssistantError) as excinfo:
-        await call(hass, "set_schedule", {"device_id": targets, "schedule": PLAN})
+        await call(hass, "set_schedule", {"device_id": targets, "schedule": PLAN}, response=False)
 
     assert excinfo.value.translation_key == "set_schedule_failed"
     assert excinfo.value.translation_placeholders["errors"].startswith("Living room: ")

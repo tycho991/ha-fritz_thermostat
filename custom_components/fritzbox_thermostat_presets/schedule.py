@@ -184,11 +184,17 @@ def valid_weekly(entries: Any) -> list[dict[str, Any]] | None:
 def _switches(entries: list[dict[str, Any]] | None) -> list[tuple[int, str]]:
     """Return the effective switch points ``(minute of week, preset)``, sorted and alternating.
 
-    Tolerates unexpected data: unknown presets are dropped, entries sorted and repeated presets
-    ignored (the first of a run counts).
+    Tolerates unexpected data: entries without a known preset and an integer time are dropped,
+    the rest sorted and repeated presets ignored (the first of a run counts).
     """
     ordered = sorted(
-        (entry for entry in entries or [] if entry.get("temperaturePreset") in (COMFORT, REDUCED)),
+        (
+            entry
+            for entry in (entries if isinstance(entries, list) else [])
+            if isinstance(entry, dict)
+            and entry.get("temperaturePreset") in (COMFORT, REDUCED)
+            and type(entry.get("time")) is int  # not bool
+        ),
         key=lambda entry: entry["time"],
     )
     switches: list[tuple[int, str]] = []

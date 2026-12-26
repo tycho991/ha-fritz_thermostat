@@ -15,7 +15,11 @@ from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, FritzConnectionError
+from custom_components.fritzbox_thermostat_presets.api import (
+    FritzAuthError,
+    FritzConnectionError,
+    FritzRequestError,
+)
 
 from .conftest import THERMOSTAT, UID
 from .test_schedule_coordinator import CHRISTMAS, FEBRUARY, HolidayBox, berlin, setup_holiday_box
@@ -250,6 +254,32 @@ async def test_set_holiday_temperature_without_periods(
     mock_api.set_holiday_periods.assert_not_awaited()
     assert hass.states.get(HOLIDAY).state == "15.0"
     assert config_entry.runtime_data.schedule.remembered_temperature(UID) == 15
+
+
+async def test_set_holiday_temperature_after_periods_were_deleted_on_the_box(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, NOW)
+    box.set_holiday_periods(UID, [])  # deleted in the Fritzbox user interface, not polled yet
+
+    await set_holiday_temperature(hass, 18)
+
+    assert hass.states.get(HOLIDAY).state == "18.0"
+
+
+async def test_set_value_error_shortens_the_answer_of_the_box(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    await setup_integration(hass, config_entry)
+    mock_api.set_temperature.side_effect = FritzRequestError("PUT", "configuration/units/x", 400, "x" * 1000)
+
+    with pytest.raises(HomeAssistantError) as excinfo:
+        await hass.services.async_call(
+            NUMBER_DOMAIN, SERVICE_SET_VALUE, {ATTR_ENTITY_ID: ECO, ATTR_VALUE: 18}, blocking=True
+        )
+
+    assert excinfo.value.translation_placeholders == {"error": "HTTP 400: " + "x" * 300 + "…"}
 
 
 @pytest.mark.parametrize(

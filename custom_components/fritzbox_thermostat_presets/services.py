@@ -62,9 +62,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 errors.append((thermostat, err))
                 continue
             thermostats[thermostat.device_id] = {"name": thermostat.name, **schedule_from_config(config)}
-        if errors:
+        if errors and not thermostats:
             _raise_errors(errors, "get_schedule_failed", rights_hint=False)
-        return {"thermostats": thermostats}
+        return _response("thermostats", thermostats, errors)
 
     async def set_schedule(call: ServiceCall) -> ServiceResponse:
         try:
@@ -82,10 +82,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         for thermostat in _resolve_thermostats(hass, call):
             api = thermostat.runtime.presets.api
             try:
-                # Backup first: never overwrite a schedule we could not save
-                old = {"name": thermostat.name, **schedule_from_config(await api.get_unit_config(thermostat.uid))}
-                LOGGER.info("Previous schedule of %s (%s): %s", thermostat.name, thermostat.uid, old)
-                await api.set_weekly_timer(thermostat.uid, entries)
+                async with thermostat.runtime.schedule.timer_lock:
+                    # Backup first: never overwrite a schedule we could not save
+                    old = {"name": thermostat.name, **schedule_from_config(await api.get_unit_config(thermostat.uid))}
+                    LOGGER.info("Previous schedule of %s (%s): %s", thermostat.name, thermostat.uid, old)
+                    await api.set_weekly_timer(thermostat.uid, entries)
             except FritzError as err:
                 errors.append((thermostat, err))
                 continue
@@ -95,9 +96,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
         for runtime in written:
             await runtime.schedule.async_refresh()
-        if errors:
+        # A failed action has no response: only raise if there is no backup to hand over
+        if errors and not (call.return_response and previous):
             _raise_errors(errors, "set_schedule_failed")
-        return {"previous": previous} if call.return_response else None
+        return _response("previous", previous, errors) if call.return_response else None
 
     hass.services.async_register(
         DOMAIN, SERVICE_GET_SCHEDULE, get_schedule, schema=GET_SCHEDULE_SCHEMA, supports_response=SupportsResponse.ONLY
@@ -153,6 +155,18 @@ def _device_config_entry_ids(device: dr.DeviceEntry) -> list[str]:
     if hasattr(device, "config_entry_id"):  # Home Assistant 2026.10+: one config entry per device
         return [device.config_entry_id] if device.config_entry_id else []
     return list(device.config_entries)  # pragma: no cover - older Home Assistant
+
+
+def _response(key: str, succeeded: dict[str, Any], errors: list[tuple[Thermostat, FritzError]]) -> dict[str, Any]:
+    """Response of an action, with the thermostats that failed under ``failed``."""
+    response: dict[str, Any] = {key: succeeded}
+    if errors:
+        response["failed"] = {
+            thermostat.device_id: {"name": thermostat.name, "error": describe_error(err)} for thermostat, err in errors
+        }
+        for thermostat, err in errors:
+            LOGGER.warning("Action failed for %s: %s", thermostat.name, describe_error(err))
+    return response
 
 
 def _raise_errors(

@@ -62,8 +62,12 @@ class HolidayActiveSensor(CoordinatorEntity[ThermostatPresetsCoordinator], Binar
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        config = (self._schedule.data or {}).get(self._uid)
+        # Unknown, not "no holiday": the configuration was never read or is too old to show
+        if config is None or not self._schedule.last_update_success:
+            return {ATTR_PERIODS: None, ATTR_TEMPERATURE: None}
         periods = self._schedule.periods.get(self._uid) or []
         return {
             ATTR_PERIODS: [period.as_attribute() for period in periods],
-            ATTR_TEMPERATURE: box_holiday_temperature((self._schedule.data or {}).get(self._uid)),
+            ATTR_TEMPERATURE: box_holiday_temperature(config),
         }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -12,6 +13,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.fritzbox_thermostat_presets.api import FritzConnectionError
 
 from .conftest import THERMOSTAT, UID
 from .test_schedule_coordinator import CHRISTMAS, FEBRUARY, HolidayBox, berlin, setup_holiday_box
@@ -109,3 +112,20 @@ async def test_same_device_and_not_recorded(
     assert sensor.device_id == entity_registry.async_get(COMFORT).device_id
     entity = hass.data["entity_components"]["binary_sensor"].get_entity(SENSOR)
     assert "periods" in entity._unrecorded_attributes
+
+
+async def test_attributes_unknown_when_not_readable(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    mock_api.get_units.side_effect = lambda: [overview(False)]
+    box = HolidayBox([CHRISTMAS])
+    await setup_holiday_box(hass, mock_api, config_entry, box, freezer, berlin(2026, 11, 29, 14))
+
+    mock_api.get_unit_config.side_effect = FritzConnectionError("unreachable")
+    freezer.tick(timedelta(minutes=26))
+    await config_entry.runtime_data.schedule.async_refresh()
+    await hass.async_block_till_done()
+
+    attributes = hass.states.get(SENSOR).attributes
+    assert attributes["periods"] is None
+    assert attributes["temperature"] is None

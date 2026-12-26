@@ -68,6 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermostatPresetsConfigE
     @callback
     def load_new_thermostats() -> None:
         """Do not leave the schedule and model of a new thermostat empty until the next regular poll."""
+        loaded.intersection_update(presets.data)
         if new := presets.data.keys() - loaded:
             loaded.update(new)
             entry.async_create_task(hass, load_details(), "load new thermostats")

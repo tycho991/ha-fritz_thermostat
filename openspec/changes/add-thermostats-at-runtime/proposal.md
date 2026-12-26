@@ -7,8 +7,7 @@ Ein nach der Einrichtung gekoppelter Heizkörperregler bekam erst nach einem Neu
 ## What Changes
 
 - Neue Regler bekommen mit der nächsten Abfrage der Übersicht Gerät und Entitäten; Zeitplan und Geräteangaben werden sofort geladen.
-
-Bewusst **nicht** in diesem Change: Ein Regler, dessen Gerät im laufenden Betrieb gelöscht und der danach wieder gekoppelt wird, erscheint erst nach dem Neuladen.
+- Das gilt auch für einen Regler, dessen Gerät gelöscht und der danach wieder gekoppelt wird.
 
 ## Capabilities
 

@@ -6,13 +6,14 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry
+from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry, device_ains
 
 
 @callback
@@ -23,11 +24,25 @@ def async_add_thermostat_entities(
 ) -> None:
     """Add the entities of every thermostat, also of those the box reports only later."""
     presets = entry.runtime_data.presets
-    known: set[str] = set()
+    known: dict[str, str] = {}  # UID -> AIN
+
+    @callback
+    def forget_deleted() -> None:
+        """Forget thermostats whose device was deleted, so that they are added when they come back.
+
+        The others keep their entities, which become available again on their own.
+        """
+        if gone := known.keys() - (presets.data or {}).keys():
+            devices = dr.async_entries_for_config_entry(dr.async_get(presets.hass), entry.entry_id)
+            ains = {ain for device in devices for ain in device_ains(device)}
+            for uid in gone:
+                if known[uid] not in ains:
+                    del known[uid]
 
     @callback
     def add_new() -> None:
-        new = [uid for uid in presets.data or {} if uid not in known]
+        forget_deleted()
+        new = {uid: unit.get("ain", uid) for uid, unit in (presets.data or {}).items() if uid not in known}
         if new:
             known.update(new)
             async_add_entities([entity for uid in new for entity in create(uid)])

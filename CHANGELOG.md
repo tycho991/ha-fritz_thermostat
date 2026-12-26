@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `set_schedule` with a response no longer fails when only some thermostats could not be written: it
+  returns `previous` for the written ones and `failed` for the others, so the backup is not lost.
+  `get_schedule` returns the readable thermostats and lists the others under `failed`.
+
+### Fixed
+
+- Switching the weekly schedule on or off while `set_schedule` runs could write the old plan back.
+- A broken entry in the timer of the FRITZ!Box stopped the schedule sensor and `get_schedule`.
+
 ## [0.7.0] - 2026-12-07
 
 ### Added

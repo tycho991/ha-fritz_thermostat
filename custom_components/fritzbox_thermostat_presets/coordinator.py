@@ -117,6 +117,8 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self.periods: dict[str, list[Period]] = {}
         # Serializes read-modify-write of holiday periods (actions, number, cleanup)
         self.holiday_lock = asyncio.Lock()
+        # Serializes read-modify-write of the weekly timers (action set_schedule, schedule switch)
+        self.timer_lock = asyncio.Lock()
         self._cleanup_failed: set[str] = set()
         # Time of the last successful read per thermostat, and the thermostats of a logged outage
         self._last_read: dict[str, datetime] = {}

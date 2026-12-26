@@ -262,3 +262,29 @@ def test_module_has_no_home_assistant_dependency() -> None:
     modules = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
     modules |= {node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
     assert not any(module.startswith("homeassistant") for module in modules)
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"temperaturePreset": "comfort"},
+        {"time": "600", "temperaturePreset": "comfort"},
+        {"time": None, "temperaturePreset": "comfort"},
+        "comfort",
+        None,
+    ],
+)
+def test_read_skips_broken_entries(broken: object) -> None:
+    entries = [
+        {"time": 360, "temperaturePreset": "comfort"},
+        broken,
+        {"time": 480, "temperaturePreset": "reduced"},
+    ]
+
+    assert schedule.fritz_to_days(entries)["monday"] == ["06:00-08:00"]
+    assert schedule.phase_at(entries, 400).preset == "comfort"
+
+
+@pytest.mark.parametrize("weekly", [5, "weekly", {"time": 360}])
+def test_read_tolerates_no_list(weekly: object) -> None:
+    assert schedule.schedule_from_config({"timer": {"weekly": weekly}})["schedule"]["monday"] == []

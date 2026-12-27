@@ -415,3 +415,10 @@ Lassen sich die übersetzten Fehlertexte nicht laden, MUST die Karte es ohne Neu
 #### Scenario: Ein Fehler beim Laden
 - **WHEN** das erste Laden scheitert und ein späteres gelingt
 - **THEN** zeigt die Regelprüfung übersetzte Sätze
+
+### Requirement: Zahlenformat im Urlaubshinweis
+Der Hinweis zur Urlaubstemperatur MUST die Temperatur mit dem Dezimalzeichen der Sprache des Nutzers zeigen.
+
+#### Scenario: Deutsche Oberfläche
+- **WHEN** 16 °C bekannt sind und die Sprache Deutsch ist
+- **THEN** nennt der Hinweis „16,0 °C“

@@ -202,3 +202,10 @@ Lassen sich die Angaben für die Zuordnung über die AIN nicht lesen, MUST die K
 #### Scenario: Verbindung kurz unterbrochen
 - **WHEN** das Lesen der Entitäts-Angaben beim Laden scheitert und die Gerätenamen nicht übereinstimmen
 - **THEN** ist das Kalender-Symbol gesperrt und wird benutzbar, sobald ein späterer Versuch gelingt
+
+### Requirement: Verdeckte Bildschirmränder
+Zeichnet die App unter Status- oder Navigationsleiste, MUST der Dialog mit Titel, Schließen-Knopf und Inhalt außerhalb der verdeckten Ränder liegen.
+
+#### Scenario: Handy mit Statusleiste
+- **WHEN** der Dialog in der App auf dem Handy geöffnet wird
+- **THEN** liegen Titel und Schließen-Knopf vollständig unter der Statusleiste

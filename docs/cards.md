@@ -303,6 +303,17 @@ The card then works like the group dialog above: one plan, all changes go to all
 and a notice appears if they differ. With `linked: true` and only one room, the card works as
 usual.
 
+Holidays of linked rooms:
+
+- The chip and the list show the holidays of **all** rooms. A period that not every room has names
+  its rooms (*only …*). With different ends the chip shows the latest one.
+- **Remove** affects only rooms with exactly that start and end.
+- While one room is on holiday, **Away now until …** applies only to the others, so that the running
+  holiday keeps its end. To extend it, end the absence and start a new one.
+- A room that cannot be read is named as *Not available*; the card then does not claim that there is
+  no holiday.
+- The holiday temperature is required as long as one of the rooms has none.
+
 ## Troubleshooting
 
 | Problem | Solution |
@@ -313,6 +324,9 @@ usual.
 | The card says it needs FRITZ!SmartHome | The dial card only works with climate entities of FRITZ!SmartHome. Set up FRITZ!SmartHome or use `custom:fritz-thermostat-card`. |
 | *Custom element doesn't exist: fritz-thermostat-dial* | Restart Home Assistant after installing or updating the integration. |
 | After an update the phone app still shows the old card | Clear the frontend cache of the companion app (**Settings → Companion app → Troubleshooting → Reset frontend cache**, on iOS under **Debugging**) or close the app completely. In the browser, reload the page with Ctrl+Shift+R. |
+| The holiday tab says *Not available* | The thermostat could not be read for more than 25 minutes. Check the connection of the Fritzbox and the thermostat. |
+| *Save* fails with *not available (…)* | One of the thermostats of the card is no longer reported by the Fritzbox. The others were saved. |
+| *Save* fails with *The FRITZ!Box rejected the user name or password* | Log in again in the integration. |
 | *Save* fails with *Access denied … needs the right 'FRITZ!Box Einstellungen'* | Give the Fritzbox user of this integration the right **FRITZ!Box Einstellungen**. |
 | The plan shown in the Fritzbox differs from Home Assistant | The thermostat is probably still in a Fritzbox group. Delete the group in the Fritzbox ([why](#fritzbox-groups)). |
 | A thermostat appears twice under Devices | Expected: one device per integration, see [above](#every-thermostat-appears-twice). |

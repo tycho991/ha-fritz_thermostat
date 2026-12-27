@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - On phones the header of the dial card's schedule dialog was covered by the status bar, so the close
   button was hard to hit.
+- The hint of the holiday form showed the temperature with a point in every language.
 
 ## [0.7.2] - 2026-12-27
 

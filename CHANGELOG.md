@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-27
+
 ### Fixed
 
 - Linked thermostats showed only the holidays of the first one: a holiday of another one was

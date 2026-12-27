@@ -450,8 +450,8 @@ meldet (`isHolidayActive`, Abfrage alle 60 Sekunden). Seine Attribute:
 
 | Attribut | Inhalt |
 |---|---|
-| `periods` | Urlaubszeiträume des Thermostats nach Beginn sortiert, je mit `start` und `end` (Zeit mit Zeitzone und dem Jahr, das Home Assistant zugeordnet hat) |
-| `temperature` | Auf der Fritzbox hinterlegte Urlaubstemperatur, leer ohne Zeiträume |
+| `periods` | Urlaubszeiträume des Thermostats nach Beginn sortiert, je mit `start` und `end` (Zeit mit Zeitzone und dem Jahr, das Home Assistant zugeordnet hat); `null`, solange das Thermostat nicht lesbar ist |
+| `temperature` | Auf der Fritzbox hinterlegte Urlaubstemperatur, leer ohne Zeiträume oder solange das Thermostat nicht lesbar ist |
 
 `number.<thermostat>_urlaubstemperatur` zeigt die Urlaubstemperatur der Fritzbox oder, wenn das
 Thermostat keine Zeiträume hat, die gemerkte. Setzen ändert die Temperatur aller Zeiträume; ohne

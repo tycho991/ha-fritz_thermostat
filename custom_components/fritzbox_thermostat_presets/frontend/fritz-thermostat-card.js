@@ -67,6 +67,8 @@ const TEXTS = {
     yes: "Yes",
     holidays: "Holiday periods",
     noHolidays: "No holiday planned.",
+    onlyIn: "only {rooms}",
+    unavailableRooms: "Not available: {rooms}",
     running: "running",
     removeHoliday: "Remove",
     addHoliday: "Plan holiday",
@@ -132,6 +134,8 @@ const TEXTS = {
     yes: "Ja",
     holidays: "Urlaubszeiträume",
     noHolidays: "Kein Urlaub geplant.",
+    onlyIn: "nur {rooms}",
+    unavailableRooms: "Nicht verfügbar: {rooms}",
     running: "läuft",
     removeHoliday: "Entfernen",
     addHoliday: "Urlaub planen",
@@ -347,6 +351,7 @@ const STYLE = `
     padding: 8px 0; border-bottom: 1px solid var(--fritz-divider);
   }
   ul.periods li .when { margin-right: auto; }
+  ul.periods li .rooms { flex-basis: 100%; font-size: 0.85em; color: var(--fritz-muted); }
   .badge {
     font-size: 0.75em; padding: 2px 8px; border-radius: 10px;
     background: color-mix(in srgb, var(--fritz-comfort) 25%, transparent);
@@ -606,6 +611,7 @@ class FritzThermostatCard extends HTMLElement {
       ["scheduleActive", (room) => value(room, "switch")],
       ["comfortTemperature", (room) => value(room, "comfort")],
       ["ecoTemperature", (room) => value(room, "eco")],
+      ["holidayTemperature", (room) => value(room, "holidayTemperature")],
     ];
     return checks.filter(([, read]) => others.some((room) => read(room) !== read(shown))).map(([label]) => this._t(label));
   }
@@ -827,7 +833,6 @@ class FritzThermostatCard extends HTMLElement {
   _renderStatus() {
     const sensor = this._state("schedule");
     const sw = this._state("switch");
-    const holiday = this._state("holiday");
     let phase = esc(this._t("unavailable"));
     if (sensor && sensor.state in { comfort: 1, eco: 1, off: 1 }) {
       phase = `<strong>${esc(this._t(sensor.state))}</strong>`;
@@ -845,15 +850,15 @@ class FritzThermostatCard extends HTMLElement {
       const disabled = sw.state === "unavailable" || this._busy;
       chips += `<button class="chip" data-action="toggle-schedule" aria-pressed="${on}" ${disabled ? "disabled" : ""}><span class="dot"></span>${esc(this._t("scheduleActive"))}</button>`;
     }
-    if (holiday) {
-      const periods = model.parsePeriods(holiday.attributes.periods);
+    const holidays = this._holidays();
+    if (holidays.count) {
       const now = Date.now();
-      const running = holiday.state === "on" ? model.runningPeriod(periods, now) : null;
-      const next = model.nextPeriod(periods, now);
-      let text = this._t(Array.isArray(holiday.attributes.periods) ? "noHoliday" : "unavailable");
-      if (holiday.state === "on") text = running ? this._t("holidayUntil", { time: this._formatMoment(running.end) }) : this._t("running");
+      const running = holidays.on ? model.runningPeriod(holidays.periods, now) : null;
+      const next = model.nextPeriod(holidays.periods, now);
+      let text = this._t(holidays.unknown.length ? "unavailable" : "noHoliday");
+      if (holidays.on) text = running ? this._t("holidayUntil", { time: this._formatMoment(running.end) }) : this._t("running");
       else if (next) text = this._t("holidayFrom", { time: this._formatMoment(next.start) });
-      chips += `<button class="chip holiday ${holiday.state === "on" ? "on" : ""}" data-action="tab" data-tab="holiday"><span class="dot"></span>${esc(this._t("holiday"))}: ${esc(text)}</button>`;
+      chips += `<button class="chip holiday ${holidays.on ? "on" : ""}" data-action="tab" data-tab="holiday"><span class="dot"></span>${esc(this._t("holiday"))}: ${esc(text)}</button>`;
     }
     return `<div class="status"><span class="phase">${phase}</span>${chips}</div>`;
   }
@@ -888,7 +893,7 @@ class FritzThermostatCard extends HTMLElement {
   _renderTabs() {
     const tab = (id, label) =>
       `<button class="tab" role="tab" data-action="tab" data-tab="${id}" aria-selected="${this._tab === id}">${esc(this._t(label))}</button>`;
-    return `<div class="tabs" role="tablist">${tab("schedule", "tabSchedule")}${this._state("holiday") ? tab("holiday", "tabHoliday") : ""}</div>`;
+    return `<div class="tabs" role="tablist">${tab("schedule", "tabSchedule")}${this._holidays().count ? tab("holiday", "tabHoliday") : ""}</div>`;
   }
 
   _renderSchedule() {
@@ -1034,46 +1039,73 @@ class FritzThermostatCard extends HTMLElement {
     }
   }
 
-  _knownHolidayTemperature() {
-    const number = this._state("holidayTemperature");
+  /** Rooms whose holidays the card shows and changes: all linked ones, else the shown one. */
+  _holidayRooms() {
+    const rooms = this._linked ? this._rooms : [this._room];
+    return rooms.filter((room) => room && this._state("holiday", room));
+  }
+
+  /** The holidays of these rooms together. */
+  _holidays() {
+    const rooms = this._holidayRooms().map((room) => ({ name: room.name, state: this._state("holiday", room) }));
+    const known = rooms.filter(({ state }) => Array.isArray(state.attributes.periods));
+    return {
+      count: rooms.length,
+      knownCount: known.length,
+      unknown: rooms.filter((room) => !known.includes(room)).map((room) => room.name),
+      on: rooms.some(({ state }) => state.state === "on"),
+      allOn: rooms.every(({ state }) => state.state === "on"),
+      periods: model.mergePeriods(known.map(({ name, state }) => ({ name, periods: model.parsePeriods(state.attributes.periods) }))),
+    };
+  }
+
+  _knownHolidayTemperature(room = this._room) {
+    const number = this._state("holidayTemperature", room);
     if (number && !["unknown", "unavailable", ""].includes(number.state)) return number.state;
-    const temperature = this._state("holiday")?.attributes?.temperature;
+    const temperature = this._state("holiday", room)?.attributes?.temperature;
     return temperature ?? null;
   }
 
-  /** No temperature is known. Not while the thermostat cannot be read: the integration may remember one. */
+  /** A room has no known temperature. Not while it cannot be read: the integration may remember one. */
   _holidayTemperatureRequired() {
-    return this._knownHolidayTemperature() === null && Array.isArray(this._state("holiday")?.attributes?.periods);
+    return this._holidayRooms().some(
+      (room) => this._knownHolidayTemperature(room) === null && Array.isArray(this._state("holiday", room).attributes.periods),
+    );
   }
 
   _renderHoliday() {
-    const holiday = this._state("holiday");
-    if (!holiday) return "";
+    const holidays = this._holidays();
+    if (!holidays.count) return "";
     this._ensureForms();
-    const periods = model.parsePeriods(holiday.attributes.periods);
-    const now = Date.now();
-    const running = model.runningPeriod(periods, now);
+    const running = model.runningPeriod(holidays.periods, Date.now());
     const multi = this._rooms.length > 1 && !this._linked;
 
-    // Not a list: the periods are unknown, which is not the same as none
-    const empty = this._t(Array.isArray(holiday.attributes.periods) ? "noHolidays" : "unavailable");
-    const list = periods.length
-      ? `<ul class="periods">${periods
-          .map((period) => {
-            const text = `${this._formatMoment(period.start, { year: true })} – ${this._formatMoment(period.end, { year: true })}`;
-            const badge = period === running ? `<span class="badge">${esc(this._t("running"))}</span>` : "";
-            return `<li><span class="when">${esc(text)}</span>${badge}<button class="action" data-action="remove-holiday" data-start="${period.start}" ${this._busy ? "disabled" : ""}>${esc(this._t("removeHoliday"))}</button></li>`;
-          })
-          .join("")}</ul>`
-      : `<div class="notice">${esc(empty)}</div>`;
+    const items = holidays.periods
+      .map((period) => {
+        const text = `${this._formatMoment(period.start, { year: true })} – ${this._formatMoment(period.end, { year: true })}`;
+        const badge = period === running ? `<span class="badge">${esc(this._t("running"))}</span>` : "";
+        const only = period.rooms.length < holidays.knownCount ? `<span class="rooms">${esc(this._t("onlyIn", { rooms: period.rooms.join(", ") }))}</span>` : "";
+        return `<li><span class="when">${esc(text)}</span>${badge}<button class="action" data-action="remove-holiday" data-start="${period.start}" ${this._busy ? "disabled" : ""}>${esc(this._t("removeHoliday"))}</button>${only}</li>`;
+      })
+      .join("");
+    let list = items ? `<ul class="periods">${items}</ul>` : "";
+    // Unknown periods are not the same as none
+    if (holidays.unknown.length) {
+      const text = holidays.knownCount ? this._t("unavailableRooms", { rooms: holidays.unknown.join(", ") }) : this._t("unavailable");
+      list += `<div class="notice">${esc(text)}</div>`;
+    } else if (!items) {
+      list = `<div class="notice">${esc(this._t("noHolidays"))}</div>`;
+    }
 
-    let absence;
-    if (holiday.state === "on") {
+    // Linked rooms can differ: then one can end the running holidays and start one for the others
+    let absence = "";
+    if (holidays.on) {
       absence = `<div class="panel"><span class="grow">${esc(this._t("absenceRunning"))}</span>
         ${multi ? `<label class="inline"><input type="checkbox" data-form="absence-all" ${this._absence.all ? "checked" : ""}>${esc(this._t("allRooms"))}</label>` : ""}
         <button class="action primary" data-action="end-absence" ${this._busy ? "disabled" : ""}>${esc(this._t("endAbsence"))}</button></div>`;
-    } else {
-      absence = `<form data-form-name="absence" class="panel">
+    }
+    if (!holidays.allOn) {
+      absence += `<form data-form-name="absence" class="panel">
         ${this._whenFields("absence-until", this._absence.until, this._t("absentUntil"))}
         ${multi ? `<label class="inline"><input type="checkbox" data-form="absence-all" ${this._absence.all ? "checked" : ""}>${esc(this._t("allRooms"))}</label>` : ""}
         <button class="action primary" type="button" data-action="start-absence" ${this._busy ? "disabled" : ""}>${esc(this._t("startAbsence"))}</button>
@@ -1235,9 +1267,12 @@ class FritzThermostatCard extends HTMLElement {
         break;
       case "remove-holiday": {
         const start = Number(target.dataset.start);
-        const period = model.parsePeriods(this._state("holiday").attributes.periods).find((p) => p.start === start);
-        if (!period) return;
-        const text = `${this._formatMoment(period.start, { year: true })} – ${this._formatMoment(period.end, { year: true })}`;
+        // Linked rooms can have different ends for the same start: name every period that goes
+        const periods = this._holidays().periods.filter((p) => p.start === start);
+        if (!periods.length) return;
+        const text = periods
+          .map((p) => `${this._formatMoment(p.start, { year: true })} – ${this._formatMoment(p.end, { year: true })}`)
+          .join(", ");
         // Linked: every room that has a period starting then (clear_holidays fails for the others)
         const rooms = this._linked ? this._rooms : [this._room];
         const entity = rooms

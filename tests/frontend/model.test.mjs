@@ -399,3 +399,15 @@ test("schedule_entity as entity id or list", () => {
   });
   assert.equal(model.matchSchedules({ explicit: [], climates, candidates: SENSORS }).reason, "group");
 });
+
+test("mergePeriods joins equal periods of several rooms and keeps the others", () => {
+  const periods = model.mergePeriods([
+    { name: "left", periods: [{ start: 20, end: 30 }] },
+    { name: "right", periods: [{ start: 10, end: 15 }, { start: 20, end: 30 }, { start: 20, end: 40 }] },
+  ]);
+  assert.deepEqual(periods, [
+    { start: 10, end: 15, rooms: ["right"] },
+    { start: 20, end: 30, rooms: ["left", "right"] },
+    { start: 20, end: 40, rooms: ["right"] },
+  ]);
+});

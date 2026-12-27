@@ -249,6 +249,19 @@ function compare(a, b) {
 
 // --- Holidays ----------------------------------------------------------------------------------
 
+/** The periods of several rooms as one list, sorted; `rooms` names those that have a period. */
+export function mergePeriods(rooms) {
+  const merged = new Map();
+  for (const { name, periods } of rooms) {
+    for (const { start, end } of periods) {
+      const key = `${start}-${end}`;
+      if (!merged.has(key)) merged.set(key, { start, end, rooms: [] });
+      merged.get(key).rooms.push(name);
+    }
+  }
+  return [...merged.values()].sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
 /** Periods of the attribute `periods` as {start, end} in milliseconds, sorted by start. */
 export function parsePeriods(periods) {
   if (!Array.isArray(periods)) return [];

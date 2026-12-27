@@ -257,9 +257,12 @@ On a phone the dialog fills the screen:
 ### When the thermostats differ
 
 The dialog shows the values of the first member. If the members differ in the plan, the schedule
-switch, the comfort or the eco temperature, a notice says in what:
+switch, the comfort, eco or holiday temperature, a notice says in what:
 
 ![Notice: the thermostats differ in comfort temperature](../assets/guide/card-linked.png)
+
+Holidays are shown for all members together; a period that not every member has names the members
+that have it.
 
 Any change in the dialog applies to all members. To align them, save the plan once, or enter the
 temperature again.

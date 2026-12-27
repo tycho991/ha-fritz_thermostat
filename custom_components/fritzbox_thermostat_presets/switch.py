@@ -10,10 +10,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import FritzAuthError, FritzError, describe_error
+from .api import FritzAuthError, FritzError, FritzLoginError, describe_error
 from .const import DOMAIN
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry
-from .entity import ScheduleEntity
+from .entity import ScheduleEntity, async_add_thermostat_entities
 from .schedule import valid_weekly
 
 
@@ -23,7 +23,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     runtime = entry.runtime_data
-    async_add_entities(ScheduleSwitch(runtime.schedule, uid) for uid in runtime.presets.data)
+    async_add_thermostat_entities(entry, async_add_entities, lambda uid: [ScheduleSwitch(runtime.schedule, uid)])
 
 
 class ScheduleSwitch(ScheduleEntity, SwitchEntity):
@@ -48,6 +48,7 @@ class ScheduleSwitch(ScheduleEntity, SwitchEntity):
 
     async def _async_set_enabled(self, enabled: bool) -> None:
         api = self.coordinator.presets.api
+        attempted = False
         try:
             async with self.coordinator.timer_lock:
                 # Read live: the polled data can be ten minutes old and must not overwrite a newer schedule
@@ -62,10 +63,14 @@ class ScheduleSwitch(ScheduleEntity, SwitchEntity):
                             translation_key="no_known_schedule",
                             translation_placeholders={"thermostat": self.thermostat_name},
                         )
+                    attempted = True
                     await api.set_timer(self._uid, "weekly", weekly)
                 else:
                     # Send the current list along so the FRITZ!Box has no reason to drop it
+                    attempted = True
                     await api.set_timer(self._uid, "disabled", box_weekly)
+        except FritzLoginError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="login_rejected") from err
         except FritzAuthError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -78,5 +83,8 @@ class ScheduleSwitch(ScheduleEntity, SwitchEntity):
                 translation_key="switch_schedule_failed",
                 translation_placeholders={"thermostat": self.thermostat_name, "error": describe_error(err)},
             ) from err
-        # Show the state of the FRITZ!Box right away instead of after the next poll
-        await self.coordinator.async_refresh()
+        finally:
+            # Show the state of the FRITZ!Box right away instead of after the next poll, also after a
+            # failed write: after a timeout the box may have applied it
+            if attempted:
+                await self.coordinator.async_refresh()

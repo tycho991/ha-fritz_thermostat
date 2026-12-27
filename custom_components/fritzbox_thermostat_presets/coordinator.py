@@ -25,8 +25,16 @@ from .api import (
     groups_from_units,
     thermostats_from_units,
 )
-from .const import DOMAIN, LOGGER, MAX_AGE_PRESETS, MAX_AGE_SCHEDULE, SCHEDULE_UPDATE_INTERVAL, UPDATE_INTERVAL
-from .holiday import Period, ended, reconcile, to_fritz, without
+from .const import (
+    DOMAIN,
+    LOGGER,
+    MAX_AGE_PRESETS,
+    MAX_AGE_SCHEDULE,
+    SCHEDULE_UPDATE_INTERVAL,
+    TEMPERATURE_STEP,
+    UPDATE_INTERVAL,
+)
+from .holiday import Period, ended, reconcile, round_temperature, to_fritz, without
 from .schedule import valid_weekly
 
 type ThermostatPresetsConfigEntry = ConfigEntry[RuntimeData]
@@ -164,7 +172,8 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def remembered_temperature(self, uid: str) -> float | None:
         """Last holiday temperature known for a thermostat (the box drops it without periods)."""
         temperature = (self.holidays.get(uid) or {}).get("temperature")
-        return float(temperature) if temperature is not None else None
+        # Older versions could remember values between the steps, which the box does not accept
+        return round_temperature(float(temperature), TEMPERATURE_STEP) if temperature is not None else None
 
     def holiday_temperature(self, uid: str) -> float | None:
         """Holiday temperature of the box, else the last known one."""
@@ -220,11 +229,12 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         return config
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        previous = self.data or {}
         data: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
         # Holds while reading: a holiday action must not change the periods between read and cleanup
         async with self.holiday_lock:
+            # Only now: a poll that ran while this one waited has stored newer data
+            previous = self.data or {}
             # One after another: the FRITZ!Box is no big server
             for uid in self.presets.data or {}:
                 try:
@@ -240,9 +250,10 @@ class ScheduleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 self._last_read[uid] = dt_util.utcnow()
                 # Only fresh data is cleaned up: never write based on an old configuration
                 data[uid] = await self._async_delete_ended(uid, config)
-        if errors and not data:
-            raise UpdateFailed("; ".join(errors))
-        await self._async_remember(data)
+            if errors and not data:
+                raise UpdateFailed("; ".join(errors))
+            # Still locked: the next poll must find this data as soon as it gets the lock
+            await self._async_remember(data)
         return data
 
     def _name(self, uid: str) -> str:

@@ -11,7 +11,7 @@ from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
 from .coordinator import ScheduleCoordinator, ThermostatPresetsConfigEntry
-from .entity import ScheduleEntity
+from .entity import ScheduleEntity, async_add_thermostat_entities
 from .schedule import COMFORT, MINUTES_PER_DAY, REDUCED, fritz_to_days, phase_at
 
 ATTR_SCHEDULE = "schedule"
@@ -29,7 +29,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     runtime = entry.runtime_data
-    async_add_entities(ScheduleSensor(runtime.schedule, uid) for uid in runtime.presets.data)
+    async_add_thermostat_entities(entry, async_add_entities, lambda uid: [ScheduleSensor(runtime.schedule, uid)])
 
 
 def wall_clock(week_start: date, minute: int, now: datetime) -> datetime:

@@ -10,6 +10,8 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from custom_components.fritzbox_thermostat_presets.api import (
     FritzAuthError,
     FritzConnectionError,
+    FritzLoginBlockedError,
+    FritzLoginError,
     FritzRequestError,
     FritzSmartHomeApi,
     _solve_pbkdf2_challenge,
@@ -492,3 +494,79 @@ async def test_broken_challenge_is_a_connection_error(
     api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
     with pytest.raises(FritzConnectionError):
         await api.login()
+
+
+def _logins(aioclient_mock: AiohttpClientMocker) -> int:
+    return len([call for call in aioclient_mock.mock_calls if call[0] == "POST"])
+
+
+async def test_rejected_login_is_not_repeated(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Every further attempt with a wrong password would extend the login block of the box."""
+    aioclient_mock.get(LOGIN_URL, text=CHALLENGE_XML)
+    aioclient_mock.post(LOGIN_URL, text=CHALLENGE_XML)
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "wrong")
+
+    for _ in range(3):
+        with pytest.raises(FritzAuthError):
+            await api.get_unit_config(UID)
+
+    assert _logins(aioclient_mock) == 1
+
+
+async def test_blocked_login_is_a_connection_error(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """During the block the box refuses correct credentials too: do not try, and do not ask for new ones."""
+    blocked = CHALLENGE_XML.replace("</SessionInfo>", "<BlockTime>64</BlockTime></SessionInfo>")
+    aioclient_mock.get(LOGIN_URL, text=blocked)
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+
+    with pytest.raises(FritzLoginBlockedError, match="64 s"):
+        await api.get_unit_config(UID)
+    assert _logins(aioclient_mock) == 0
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(LOGIN_URL, text=blocked.replace("64", "0"))
+    aioclient_mock.post(LOGIN_URL, text=SID_XML)
+    aioclient_mock.get(UNIT_URL, json=load_unit_config())
+    assert await api.get_unit_config(UID) == load_unit_config()
+
+
+async def test_wrong_password_that_starts_a_block_is_an_auth_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(LOGIN_URL, text=CHALLENGE_XML)
+    aioclient_mock.post(
+        LOGIN_URL, text=CHALLENGE_XML.replace("</SessionInfo>", "<BlockTime>2</BlockTime></SessionInfo>")
+    )
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "wrong")
+    with pytest.raises(FritzAuthError):
+        await api.login()
+
+
+async def test_server_error_is_shortened(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    _logged_in(aioclient_mock)
+    aioclient_mock.put(UNIT_URL, status=500, text="x" * 5000)
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+
+    with pytest.raises(FritzConnectionError) as excinfo:
+        await api.set_weekly_timer(UID, [])
+
+    assert describe_error(excinfo.value) == "HTTP 500: " + "x" * 300 + "…"
+    assert len(str(excinfo.value)) < 450
+
+
+async def test_login_timeout_names_the_reason(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(LOGIN_URL, exc=TimeoutError())
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "1example!")
+    with pytest.raises(FritzConnectionError, match="no answer in time"):
+        await api.login()
+
+
+async def test_rejected_login_is_told_apart_from_missing_rights(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(LOGIN_URL, text=CHALLENGE_XML)
+    aioclient_mock.post(LOGIN_URL, text=CHALLENGE_XML)
+    api = FritzSmartHomeApi(async_get_clientsession(hass), "fritz.box", "user", "wrong")
+    for _ in range(2):
+        with pytest.raises(FritzLoginError):
+            await api.get_unit_config(UID)

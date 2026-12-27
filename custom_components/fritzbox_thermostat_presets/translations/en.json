@@ -25,6 +25,7 @@
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication or missing user rights",
+      "login_blocked": "The Fritzbox accepts no logins for a while after failed attempts. Wait a moment and try again.",
       "unknown": "Unexpected error"
     },
     "abort": {
@@ -92,6 +93,9 @@
     }
   },
   "exceptions": {
+    "login_rejected": {
+      "message": "The FRITZ!Box rejected the user name or password. Log in again in the integration."
+    },
     "missing_rights": {
       "message": "Access denied. The Fritzbox user needs the right 'FRITZ!Box settings' to change temperatures."
     },

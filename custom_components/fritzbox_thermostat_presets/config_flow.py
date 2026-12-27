@@ -10,7 +10,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
-from .api import FritzAuthError, FritzConnectionError, FritzSmartHomeApi
+from .api import FritzAuthError, FritzConnectionError, FritzLoginBlockedError, FritzSmartHomeApi
 from .const import DEFAULT_HOST, DOMAIN, LOGGER
 
 STEP_USER_SCHEMA = vol.Schema(
@@ -37,6 +37,8 @@ class ThermostatPresetsConfigFlow(ConfigFlow, domain=DOMAIN):
             await api.get_thermostats()
         except FritzAuthError:
             return {"base": "invalid_auth"}
+        except FritzLoginBlockedError:
+            return {"base": "login_blocked"}
         except FritzConnectionError:
             return {"base": "cannot_connect"}
         except Exception:

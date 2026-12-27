@@ -348,7 +348,8 @@ async def test_set_schedule_partial_failure_returns_backup(
     result = await call(hass, "set_schedule", {"device_id": [living_room, bathroom], "schedule": PLAN})
 
     assert result["previous"] == {living_room: before}
-    assert result["failed"] == {bathroom: {"name": "Bathroom", "error": "HTTP 400: nope"}}
+    failed = result["failed"][bathroom]
+    assert (failed["name"], failed["error"]) == ("Bathroom", "HTTP 400: nope")
     assert box.configs[UID]["timer"]["weekly"] == PLAN_ENTRIES
 
 
@@ -380,3 +381,23 @@ async def test_set_schedule_skips_unreadable_thermostat(hass: HomeAssistant, box
 
     assert excinfo.value.translation_key == "set_schedule_failed"
     mock_api.set_weekly_timer.assert_not_awaited()
+
+
+async def test_timeout_after_the_box_applied_the_plan_keeps_the_backup(
+    hass: HomeAssistant, box: FakeBox, mock_api: AsyncMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def lose_answer_for_living_room(uid: str, entries: list[dict[str, Any]]) -> None:
+        await box.set_weekly_timer(uid, entries)
+        if uid == UID:
+            raise FritzConnectionError("timeout")
+
+    mock_api.set_weekly_timer.side_effect = lose_answer_for_living_room
+    living_room, bathroom = device_id(hass, "12345 0000001"), device_id(hass, "12345 0000002")
+    before = (await call(hass, "get_schedule", {"device_id": living_room}))["thermostats"][living_room]
+
+    result = await call(hass, "set_schedule", {"device_id": [living_room, bathroom], "schedule": PLAN})
+
+    assert list(result["previous"]) == [bathroom]
+    assert result["failed"][living_room] == {"name": "Living room", "error": "timeout", "previous": before}
+    warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+    assert any(str(before) in message for message in warnings)

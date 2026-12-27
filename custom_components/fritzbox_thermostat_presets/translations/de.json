@@ -25,6 +25,7 @@
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Anmeldung fehlgeschlagen oder fehlende Benutzerrechte",
+      "login_blocked": "Die Fritzbox nimmt nach Fehlversuchen eine Zeit lang keine Anmeldung an. Warte kurz und versuche es erneut.",
       "unknown": "Unerwarteter Fehler"
     },
     "abort": {
@@ -92,6 +93,9 @@
     }
   },
   "exceptions": {
+    "login_rejected": {
+      "message": "Die FRITZ!Box hat Benutzername oder Passwort abgelehnt. Melde dich in der Integration neu an."
+    },
     "missing_rights": {
       "message": "Zugriff verweigert. Der Fritzbox-Benutzer benötigt das Recht 'FRITZ!Box Einstellungen', um Temperaturen zu ändern."
     },

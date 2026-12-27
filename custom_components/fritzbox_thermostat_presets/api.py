@@ -28,15 +28,23 @@ class FritzConnectionError(FritzError):
     """FRITZ!Box not reachable or unexpected response."""
 
 
+class FritzLoginBlockedError(FritzConnectionError):
+    """The FRITZ!Box accepts no login for a while after failed ones, not even a correct one."""
+
+
 class FritzAuthError(FritzError):
     """Login failed or missing user rights."""
 
 
-class FritzRequestError(FritzConnectionError):
-    """The FRITZ!Box rejected a request (HTTP 4xx, not access denied), e.g. an invalid timer."""
+class FritzLoginError(FritzAuthError):
+    """The FRITZ!Box rejected user name or password, as opposed to missing user rights."""
+
+
+class FritzHttpError(FritzConnectionError):
+    """The FRITZ!Box answered with an HTTP error, e.g. 5xx."""
 
     def __init__(self, method: str, path: str, status: int, body: str) -> None:
-        super().__init__(f"{method} {path} failed: HTTP {status} {body}")
+        super().__init__(f"{method} {path} failed: HTTP {status} {_shorten(body.strip())}")
         self.status = status
         self.body = body
 
@@ -53,12 +61,18 @@ class FritzRequestError(FritzConnectionError):
         return "; ".join(messages) or self.body.strip()
 
 
+class FritzRequestError(FritzHttpError):
+    """The FRITZ!Box rejected a request (HTTP 4xx, not access denied), e.g. an invalid timer."""
+
+
+def _shorten(text: str) -> str:
+    return text[:MAX_ERROR_DETAIL] + "…" if len(text) > MAX_ERROR_DETAIL else text
+
+
 def describe_error(err: FritzError) -> str:
     """Short readable description of an error, e.g. ``HTTP 400: message (field)``."""
-    if isinstance(err, FritzRequestError):
-        detail = err.detail
-        if len(detail) > MAX_ERROR_DETAIL:
-            detail = detail[:MAX_ERROR_DETAIL] + "…"
+    if isinstance(err, FritzHttpError):
+        detail = _shorten(err.detail)
         return f"HTTP {err.status}: {detail}" if detail else f"HTTP {err.status}"
     return str(err)
 
@@ -153,15 +167,25 @@ class FritzSmartHomeApi:
         self._username = username
         self._password = password
         self._sid: str | None = None
+        # The box rejected these credentials: every further attempt would extend its login block. New
+        # credentials (reauth) reload the config entry and with it this client
+        self._rejected = False
         # One request at a time: a request with an expired SID ends the valid session of the same user on
         # the box, so concurrent requests would log each other out
         self._lock = asyncio.Lock()
 
     async def login(self) -> None:
+        if self._rejected:
+            raise FritzLoginError("Invalid username or password")
         url = f"{self._base_url}/login_sid.lua?version=2"
         try:
             async with self._session.get(url, timeout=TIMEOUT) as resp:
-                challenge = ET.fromstring(await resp.text()).findtext("Challenge", "")
+                session_info = ET.fromstring(await resp.text())
+            # Checked before the attempt: afterwards the block can also come from wrong credentials
+            block_time = session_info.findtext("BlockTime", "").strip()
+            if block_time.isdecimal() and int(block_time) > 0:
+                raise FritzLoginBlockedError(f"The FRITZ!Box blocks logins for {int(block_time)} s after failed ones")
+            challenge = session_info.findtext("Challenge", "")
             if not challenge.startswith("2$"):
                 raise FritzConnectionError(f"Unsupported login challenge: {challenge}")
 
@@ -174,10 +198,11 @@ class FritzSmartHomeApi:
                 sid = ET.fromstring(await resp.text()).findtext("SID")
         except (aiohttp.ClientError, TimeoutError, ET.ParseError, ValueError) as err:
             # ValueError: undecodable text or a malformed challenge
-            raise FritzConnectionError(str(err)) from err
+            raise FritzConnectionError(str(err) or "login_sid.lua: no answer in time") from err
 
         if not sid or sid == INVALID_SID:
-            raise FritzAuthError("Invalid username or password")
+            self._rejected = True
+            raise FritzLoginError("Invalid username or password")
         self._sid = sid
 
     async def _request(self, method: str, path: str, payload: dict | None = None) -> Any:
@@ -206,7 +231,7 @@ class FritzSmartHomeApi:
                 if 400 <= status < 500:
                     raise FritzRequestError(method, path, status, text)
                 if status >= 400:
-                    raise FritzConnectionError(f"{method} {path} failed: HTTP {status} {text}")
+                    raise FritzHttpError(method, path, status, text)
                 try:
                     return json.loads(text) if text else None
                 except ValueError as err:

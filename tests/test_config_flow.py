@@ -10,7 +10,11 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.fritzbox_thermostat_presets.api import FritzAuthError, FritzConnectionError
+from custom_components.fritzbox_thermostat_presets.api import (
+    FritzAuthError,
+    FritzConnectionError,
+    FritzLoginBlockedError,
+)
 from custom_components.fritzbox_thermostat_presets.const import DOMAIN
 
 from .conftest import CONFIG
@@ -31,6 +35,7 @@ async def test_user_flow(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     [
         (FritzAuthError, "invalid_auth"),
         (FritzConnectionError, "cannot_connect"),
+        (FritzLoginBlockedError, "login_blocked"),
         (ValueError, "unknown"),
     ],
 )

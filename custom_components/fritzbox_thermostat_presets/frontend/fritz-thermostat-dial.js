@@ -171,7 +171,11 @@ function scheduleList(value) {
   return (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string" && id);
 }
 
-// unique_id of registry entries, kept for the page (config/entity_registry/get needs no admin)
+// Wait this long before asking again for a unique_id that could not be read
+const RETRY_MS = 10000;
+
+// unique_id of registry entries, kept for the page (config/entity_registry/get needs no admin);
+// undefined if the request failed
 const uniqueIds = new Map();
 
 function uniqueIdOf(hass, entityId) {
@@ -183,7 +187,7 @@ function uniqueIdOf(hass, entityId) {
         .then((entry) => entry?.unique_id ?? null)
         .catch(() => {
           uniqueIds.delete(entityId); // try again later, the name still matches meanwhile
-          return null;
+          return undefined;
         }),
     );
   }
@@ -261,7 +265,8 @@ class FritzThermostatDial extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (this._card) this._card.hass = hass;
-    if (this._editor && this._dialog.open) this._editor.hass = hass;
+    // Closed with a draft: a save may still be running, and only the new state tells that it arrived
+    if (this._editor && (this._dialog.open || this._unsaved)) this._editor.hass = hass;
     if (this._config) this._update();
   }
 
@@ -386,20 +391,24 @@ class FritzThermostatDial extends HTMLElement {
       return { id, platform: entry?.platform, deviceName: model.deviceName(entry?.device_id ? hass.devices?.[entry.device_id] : null) };
     });
     const key = JSON.stringify([entity, explicit, climates, sensors]);
-    if (key === this._matchKey) return;
+    const retry = key === this._matchKey;
+    if (retry && !(this._retryAt && Date.now() >= this._retryAt)) return;
     this._matchKey = key;
+    this._retryAt = null;
 
     let candidates = sensors.map((sensor) => ({ ...sensor, uniqueId: null }));
     let uniqueIdsOf = climates.map(() => null);
     const avm = climates.filter((climate) => climate.platform === AVM_PLATFORM);
     if (!explicit.length && avm.length) {
-      this._pending = true;
+      // A retry keeps the current match usable
+      this._pending = !retry;
       this._renderButton();
       const [climateIds, sensorIds] = await Promise.all([
         Promise.all(climates.map((climate) => (climate.platform === AVM_PLATFORM ? uniqueIdOf(hass, climate.id) : null))),
         Promise.all(sensors.map((sensor) => uniqueIdOf(hass, sensor.entityId))),
       ]);
       if (key !== this._matchKey) return; // something changed meanwhile
+      if ([...climateIds, ...sensorIds].includes(undefined)) this._retryAt = Date.now() + RETRY_MS;
       uniqueIdsOf = climateIds;
       candidates = sensors.map((sensor, index) => ({ ...sensor, uniqueId: sensorIds[index] }));
     }
@@ -449,6 +458,9 @@ class FritzThermostatDial extends HTMLElement {
     if (!this._editor || this._editorKey !== editorKey) {
       this._editor = document.createElement(SCHEDULE_CARD);
       this._editor.setConfig(config);
+      this._editor.addEventListener("fritz-unsaved-changed", () => {
+        if (!this._dialog.open) this._updateUnsaved();
+      });
       this._editorKey = editorKey;
       this._body.replaceChildren(this._editor);
     }
@@ -461,9 +473,13 @@ class FritzThermostatDial extends HTMLElement {
     this._editor.hass = this._hass;
   }
 
-  _closed() {
+  _updateUnsaved() {
     this._unsaved = !!this._editor?.hasUnsavedChanges;
     this._renderButton();
+  }
+
+  _closed() {
+    this._updateUnsaved();
     // Not after leaving the view: the focus would jump to the icon once the view is back
     if (this.isConnected) this._button.focus();
   }

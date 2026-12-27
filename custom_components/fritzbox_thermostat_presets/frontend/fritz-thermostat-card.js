@@ -72,6 +72,7 @@ const TEXTS = {
     addHoliday: "Plan holiday",
     temperature: "Temperature",
     temperatureOptional: "optional, otherwise {value} °C",
+    temperatureUnknown: "optional, otherwise the last known one",
     temperatureRequired: "required: no holiday temperature known yet",
     allRooms: "for all rooms",
     add: "Add",
@@ -136,6 +137,7 @@ const TEXTS = {
     addHoliday: "Urlaub planen",
     temperature: "Temperatur",
     temperatureOptional: "optional, sonst {value} °C",
+    temperatureUnknown: "optional, sonst die zuletzt bekannte",
     temperatureRequired: "Pflicht: noch keine Urlaubstemperatur bekannt",
     allRooms: "für alle Räume",
     add: "Hinzufügen",
@@ -186,7 +188,10 @@ function loadExceptions(hass, language) {
     const request = hass
       .callWS({ type: "frontend/get_translations", language, category: "exceptions", integration: [DOMAIN] })
       .then((result) => result?.resources || {})
-      .catch(() => ({}));
+      .catch(() => {
+        exceptionCache.delete(language); // ask again later
+        return null;
+      });
     exceptionCache.set(language, request);
   }
   return exceptionCache.get(language);
@@ -418,10 +423,16 @@ class FritzThermostatCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const language = languageOf(hass);
-    if (language !== this._language || !this._exceptionsLoaded) {
+    const retry = this._exceptionsRetryAt && Date.now() >= this._exceptionsRetryAt;
+    if (language !== this._language || !this._exceptionsLoaded || retry) {
+      this._exceptionsRetryAt = null;
       this._language = language;
       this._exceptionsLoaded = true;
       loadExceptions(hass, language).then((resources) => {
+        if (!resources) {
+          this._exceptionsRetryAt = Date.now() + 10000; // not with every state change
+          return;
+        }
         this._exceptions = resources;
         this._sections = {};
         this._render();
@@ -448,6 +459,7 @@ class FritzThermostatCard extends HTMLElement {
   }
 
   connectedCallback() {
+    if (this._hass && this._config && this._refs === null) this._update();
     if (!this._resizeObserver && "ResizeObserver" in window) {
       this._resizeObserver = new ResizeObserver((entries) => {
         const width = entries[0].contentRect.width;
@@ -482,6 +494,12 @@ class FritzThermostatCard extends HTMLElement {
     clearTimeout(this._tickTimer);
     this._tickTimer = null;
     document.removeEventListener("visibilitychange", this._onVisible);
+    if (this._drag) {
+      // No pointerup will arrive; draw everything anew once the card is back
+      this._drag = null;
+      this._sections = {};
+      this._refs = null;
+    }
   }
 
   // --- Data -----------------------------------------------------------------------------------
@@ -701,6 +719,10 @@ class FritzThermostatCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    if (this.hasUnsavedChanges !== !!this._unsavedReported) {
+      this._unsavedReported = this.hasUnsavedChanges;
+      this.dispatchEvent(new CustomEvent("fritz-unsaved-changed")); // for the dial card
+    }
     const parts = {};
     const room = this._room;
     parts.header = this._renderHeader();
@@ -734,6 +756,7 @@ class FritzThermostatCard extends HTMLElement {
         this._sections[name] = html;
       }
     }
+    if (this._drag && !this._drag.element.isConnected) this._drag = null;
     this._placeNow();
   }
 
@@ -1013,6 +1036,11 @@ class FritzThermostatCard extends HTMLElement {
     return temperature ?? null;
   }
 
+  /** No temperature is known. Not while the thermostat cannot be read: the integration may remember one. */
+  _holidayTemperatureRequired() {
+    return this._knownHolidayTemperature() === null && Array.isArray(this._state("holiday")?.attributes?.periods);
+  }
+
   _renderHoliday() {
     const holiday = this._state("holiday");
     if (!holiday) return "";
@@ -1049,8 +1077,9 @@ class FritzThermostatCard extends HTMLElement {
 
     const known = this._knownHolidayTemperature();
     const form = this._holidayForm;
-    const required = known === null;
-    const hint = required ? this._t("temperatureRequired") : this._t("temperatureOptional", { value: known });
+    const required = this._holidayTemperatureRequired();
+    let hint = this._t("temperatureOptional", { value: known });
+    if (known === null) hint = this._t(required ? "temperatureRequired" : "temperatureUnknown");
     const temperatureState = this._state("holidayTemperature")?.attributes || {};
     const addDisabled = this._busy || (required && form.temperature === "");
     const add = `<h3>${esc(this._t("addHoliday"))}</h3>
@@ -1295,7 +1324,7 @@ class FritzThermostatCard extends HTMLElement {
       // Keep the typed value without redrawing the field; update the add button only
       const button = this.shadowRoot.querySelector('[data-action="add-holiday"]');
       if (button) {
-        const required = this._knownHolidayTemperature() === null;
+        const required = this._holidayTemperatureRequired();
         button.disabled = this._busy || (required && this._holidayForm.temperature === "");
       }
       this._sections.body = this._renderHoliday();
@@ -1434,10 +1463,13 @@ class FritzThermostatCard extends HTMLElement {
     if (!block) return;
     event.preventDefault();
     element.focus({ preventScroll: true });
+    // The focus can leave a temperature field: its change is sent at once and redraws the grid
+    if (!element.isConnected || !this._editable()) return;
     const part = event.target.closest(".handle")?.dataset.part || "move";
     const rect = track.getBoundingClientRect();
-    this._drag = { element, day, index, part, block, current: block, x: event.clientX, width: rect.width, moved: false };
+    // Before _drag is set: it throws when the pointer is gone, and _drag stops the redrawing
     element.setPointerCapture(event.pointerId);
+    this._drag = { element, day, index, part, block, current: block, x: event.clientX, width: rect.width, moved: false };
     element.classList.add("dragging");
     const move = (moveEvent) => this._onPointerMove(moveEvent);
     const up = (upEvent) => {
@@ -1480,7 +1512,14 @@ class FritzThermostatCard extends HTMLElement {
     this._drag = null;
     if (!drag) return;
     drag.element.classList.remove("dragging");
-    if (drag.moved && (drag.current[0] !== drag.block[0] || drag.current[1] !== drag.block[1])) {
+    const [start, end] = this._days()[drag.day]?.[drag.index] || [];
+    if (start !== drag.block[0] || end !== drag.block[1]) {
+      // The plan changed during the drag: the block that was taken is not there any more
+      this._selected = null;
+      this._sections = {};
+      this._refs = null;
+      this._update();
+    } else if (drag.moved && (drag.current[0] !== drag.block[0] || drag.current[1] !== drag.block[1])) {
       this._replaceBlock(drag.day, drag.index, drag.current);
     } else {
       this._selected = { day: drag.day, index: drag.index };

@@ -268,6 +268,34 @@ async def test_set_holiday_temperature_after_periods_were_deleted_on_the_box(
     assert hass.states.get(HOLIDAY).state == "18.0"
 
 
+@pytest.mark.parametrize("periods", [[], [CHRISTMAS]])
+async def test_set_holiday_temperature_rounds_to_the_step(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    periods: list[dict[str, int]],
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox(periods), freezer, NOW)
+
+    await set_holiday_temperature(hass, 16.3)
+
+    assert hass.states.get(HOLIDAY).state == "16.5"
+    assert config_entry.runtime_data.schedule.remembered_temperature(UID) == 16.5
+    if periods:
+        mock_api.set_holiday_periods.assert_awaited_once_with(UID, periods, 16.5)
+
+
+async def test_remembered_temperature_of_an_older_version_is_rounded(
+    hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await setup_holiday_box(hass, mock_api, config_entry, HolidayBox([]), freezer, NOW)
+    schedule = config_entry.runtime_data.schedule
+    await schedule.async_remember_holidays(UID, temperature=16.3)
+
+    assert schedule.remembered_temperature(UID) == 16.5
+
+
 async def test_set_value_error_shortens_the_answer_of_the_box(
     hass: HomeAssistant, mock_api: AsyncMock, config_entry: MockConfigEntry
 ) -> None:

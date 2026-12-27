@@ -690,6 +690,11 @@ class FritzThermostatCard extends HTMLElement {
     }).format(new Date(ms));
   }
 
+  /** A temperature with the decimal sign of the user's language, like the number fields show it. */
+  _formatTemperature(value) {
+    return new Intl.NumberFormat(this._hass?.locale?.language || this._language, { minimumFractionDigits: 1 }).format(Number(value));
+  }
+
   _errorText(key, placeholders = {}) {
     const text = this._exceptions[`component.${DOMAIN}.exceptions.${key}.message`];
     return text ? fill(text, placeholders) : `${key} ${Object.values(placeholders).filter(Boolean).join(" ")}`.trim();
@@ -1078,7 +1083,7 @@ class FritzThermostatCard extends HTMLElement {
     const known = this._knownHolidayTemperature();
     const form = this._holidayForm;
     const required = this._holidayTemperatureRequired();
-    let hint = this._t("temperatureOptional", { value: known });
+    let hint = this._t("temperatureOptional", { value: this._formatTemperature(known) });
     if (known === null) hint = this._t(required ? "temperatureRequired" : "temperatureUnknown");
     const temperatureState = this._state("holidayTemperature")?.attributes || {};
     const addDisabled = this._busy || (required && form.temperature === "");

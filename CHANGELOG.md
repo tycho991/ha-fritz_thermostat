@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-27
+
 ### Fixed
 
 - A linked card named a later holiday as the next one although another room could not be read.

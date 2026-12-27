@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-27
+
 ### Fixed
 
 - In a linked card, *Start absence* could cut short a holiday running in one of the rooms. It applies

@@ -125,7 +125,7 @@ Die Aktion `set_schedule` MUST den kompletten Wochenplan jedes Ziel-Thermostats 
 - **THEN** ist der Zeitplan danach aktiv
 
 ### Requirement: Sicherung des vorherigen Plans
-Vor dem Schreiben MUST die Integration den bisherigen Plan jedes Ziel-Thermostats lesen, im Log auf Stufe INFO festhalten und als Antwortdaten von `set_schedule` zurückgeben (gleiches Format wie `get_schedule`). Ist der bisherige Plan nicht lesbar, MUST für dieses Thermostat nichts geschrieben werden.
+Vor dem Schreiben MUST die Integration den bisherigen Plan jedes Ziel-Thermostats lesen, im Log auf Stufe INFO festhalten und als Antwortdaten von `set_schedule` zurückgeben (gleiches Format wie `get_schedule`). Scheitert das Schreiben auf ein Thermostat, MUST sein bisheriger Plan unter `failed.<device_id>.previous` stehen, und das Log MUST die bisherigen Pläne des Aufrufs als Warnung enthalten. Ist der bisherige Plan nicht lesbar, MUST für dieses Thermostat nichts geschrieben werden.
 
 #### Scenario: Alter Plan in der Antwort
 - **WHEN** `set_schedule` mit Antwort aufgerufen wird
@@ -138,6 +138,10 @@ Vor dem Schreiben MUST die Integration den bisherigen Plan jedes Ziel-Thermostat
 #### Scenario: Sicherung bei Teilfehler
 - **WHEN** `set_schedule` mit Antwort für zwei Thermostate aufgerufen wird und das Schreiben auf eines scheitert
 - **THEN** enthält die Antwort den alten Plan des beschriebenen unter `previous` und das gescheiterte unter `failed`
+
+#### Scenario: Box übernimmt den Plan, antwortet aber nicht
+- **WHEN** `set_schedule` mit Antwort zwei Thermostate als Ziel hat und die Antwort der Box beim ersten ausbleibt
+- **THEN** steht der alte Plan des ersten unter `failed.<device_id>.previous` und als Warnung im Log
 
 ### Requirement: Fehlermeldungen
 Fehler der Box MUST als lesbare Meldung in Home Assistant erscheinen, nicht nur im Log. Bei mehreren Zielen MUST ein Fehler an einem Thermostat die übrigen nicht verhindern; die Meldung MUST die betroffenen Thermostate nennen. Ist eine Antwort angefordert und mindestens ein Ziel gelungen, MUST die Antwort die gescheiterten unter `failed` nennen, statt die Aktion scheitern zu lassen.
@@ -175,3 +179,21 @@ Die Integration MUST die Zeitplan-Daten aller Heizkörperregler regelmäßig, sp
 #### Scenario: Plan speichern während des Einschaltens
 - **WHEN** der Schalter eingeschaltet wird und, während er den Timer liest, `set_schedule` einen neuen Plan schreibt
 - **THEN** ist danach der neue Plan auf der Box
+
+### Requirement: Nicht erreichbare Ziele
+Ein als Gerät oder Entität genanntes Thermostat, das die Box nicht meldet oder dessen Config-Entry nicht geladen ist, MUST eine Aktion wie ein gescheitertes Ziel nennen. Ist es nur über Bereich oder Label erfasst, MUST die Integration es überspringen und im Log nennen. Das gilt für die Aktionen für Wochenplan und Urlaub.
+
+#### Scenario: Genanntes Thermostat fehlt
+- **WHEN** `set_schedule` zwei genannte Thermostate hat und die Box eines nicht mehr meldet
+- **THEN** wird das andere geschrieben, und die Meldung nennt das fehlende
+
+#### Scenario: Verwaistes Gerät im Bereich
+- **WHEN** ein Bereich neben einem Regler ein Gerät eines nicht mehr gemeldeten Reglers enthält
+- **THEN** gelingt die Aktion für den Bereich
+
+### Requirement: Neuladen nach gescheitertem Schreiben
+Nach jedem versuchten Schreiben eines Zeitplans oder Urlaubs MUST die Integration den Stand neu laden, auch wenn das Schreiben scheitert.
+
+#### Scenario: Antwort bleibt aus
+- **WHEN** die Box eine Änderung übernimmt, aber nicht rechtzeitig antwortet
+- **THEN** zeigen die Entitäten nach der Fehlermeldung den neuen Stand

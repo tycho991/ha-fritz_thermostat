@@ -60,3 +60,10 @@ Ist ein Regler Mitglied einer Gruppe, MUST sein Sensor *Zeitplan* den Namen der 
 #### Scenario: Regler ohne Gruppe
 - **WHEN** ein Regler keiner Gruppe angehört
 - **THEN** ist das Attribut `fritzbox_group` seines Sensors *Zeitplan* leer
+
+### Requirement: Nicht geladene Integration
+Ist der Config-Entry nicht geladen, MUST die Integration das Löschen eines Geräts ablehnen und in den Diagnosedaten den geschwärzten Eintrag liefern.
+
+#### Scenario: Box beim Start nicht erreichbar
+- **WHEN** der Nutzer in diesem Zustand Diagnosedaten lädt oder ein Gerät löscht
+- **THEN** erhält er die Daten des Eintrags ohne Zugangsdaten, und das Gerät bleibt

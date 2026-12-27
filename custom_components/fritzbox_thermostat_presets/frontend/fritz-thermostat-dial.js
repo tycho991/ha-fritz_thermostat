@@ -88,8 +88,14 @@ const STYLE = `
   .notice svg { flex: none; color: var(--warning-color, #ffa600); margin-top: 1px; }
   .notice p { margin: 0 0 4px; }
   .notice code { font-family: var(--code-font-family, monospace); font-size: 0.95em; }
+  /* The app draws behind the status and navigation bar; Home Assistant names the covered edges */
   dialog {
-    width: min(720px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px);
+    --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+    --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    width: min(720px, calc(100vw - 32px)); max-width: none;
+    max-height: calc(100vh - 32px - var(--inset-top) - var(--inset-bottom));
     padding: 0; border: none; border-radius: var(--ha-card-border-radius, 12px);
     background: var(--card-background-color, var(--ha-card-background, #fff)); color: var(--primary-text-color);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); overflow: hidden;
@@ -110,7 +116,10 @@ const STYLE = `
     --ha-card-background: transparent;
   }
   @media (max-width: 600px) {
-    dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; margin: 0; }
+    dialog {
+      width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; margin: 0;
+      box-sizing: border-box; padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+    }
   }
 `;
 

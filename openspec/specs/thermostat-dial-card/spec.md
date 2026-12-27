@@ -193,7 +193,7 @@ Die Karte MUST im Abschnitts-Layout innerhalb der ihr zugewiesenen Höhe bleiben
 - **THEN** ragt sie nicht in den Abschnitt darunter
 
 #### Scenario: Mit Hinweistext
-- **WHEN** die Karte den Hinweis anzeigt, dass kein Wochenplan gefunden wurde
+- **WHEN** die Karte den Hinweis anzeigt, dass ein Eintrag in `schedule_entity` kein Sensor *Zeitplan* ist
 - **THEN** liegen Hinweis und Thermostatkarte innerhalb der Höhe, und die Knöpfe der Thermostatkarte bleiben sichtbar
 
 ### Requirement: Zuordnung nach einem Verbindungsfehler

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-27
+
 ### Fixed
 
 - On phones the header of the dial card's schedule dialog was covered by the status bar, so the close

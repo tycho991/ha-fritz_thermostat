@@ -23,3 +23,10 @@ Lehnt die Box eine Komfort- oder Eco-Temperatur ab, MUST die Meldung den HTTP-St
 #### Scenario: Lange Fehlerantwort
 - **WHEN** die Box mit HTTP 400 und einem sehr langen Text antwortet
 - **THEN** enthält die Meldung den Status 400 und den gekürzten Text, nicht Methode und Pfad der Anfrage
+
+### Requirement: Schrittweite
+Die Integration MUST eine gesetzte Komfort- oder Eco-Temperatur auf 0,5 °C runden, bevor sie sie sendet.
+
+#### Scenario: Wert zwischen den Schritten
+- **WHEN** die Komfort-Temperatur auf 21,3 gesetzt wird
+- **THEN** erhält die Box 21,5

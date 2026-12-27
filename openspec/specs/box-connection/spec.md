@@ -64,3 +64,46 @@ Ein Ausfall MUST einmal als Warnung protokolliert werden, nicht bei jeder gesche
 #### Scenario: Mehrere gescheiterte Abfragen
 - **WHEN** fünf Abfragen der Übersicht nacheinander scheitern und die sechste gelingt
 - **THEN** enthält das Log genau eine Warnung zum Beginn und eine Meldung zum Ende des Ausfalls
+
+### Requirement: Abgelehnte Zugangsdaten
+Hat die Box die Zugangsdaten abgelehnt, MUST die Integration sie nicht erneut senden, bis der Nutzer neue eingegeben hat oder die Integration neu geladen wurde.
+
+#### Scenario: Passwort auf der Box geändert
+- **WHEN** das Passwort geändert wurde und danach Übersicht, Zeitpläne mehrerer Thermostate und Geräte abgefragt werden
+- **THEN** sendet die Integration genau eine Anmeldung und fordert den Nutzer zur erneuten Anmeldung auf
+
+### Requirement: Anmeldesperre der Box
+Meldet die Box vor der Anmeldung eine Sperre, MUST die Integration keine Anmeldung versuchen und den Fall wie einen Verbindungsfehler behandeln, nicht wie falsche Zugangsdaten. Bei Einrichtung und erneuter Anmeldung MUST das Formular die Sperre nennen.
+
+#### Scenario: Sperre durch ein anderes Gerät
+- **WHEN** die Sitzung abläuft, während die Box Anmeldungen sperrt
+- **THEN** bleiben die Werte wie bei einem kurzen Ausfall erhalten, und nach dem Ende der Sperre meldet sich die Integration ohne Zutun des Nutzers an
+
+#### Scenario: Falsches Passwort
+- **WHEN** die Box keine Sperre meldet und die Anmeldung ablehnt
+- **THEN** gelten die Zugangsdaten als falsch
+
+### Requirement: Kurze Fehlertexte
+Meldungen zu HTTP-Fehlern der Box MUST Status und Fehlertext nennen, den Fehlertext gekürzt auf 300 Zeichen und ein Auslassungszeichen.
+
+#### Scenario: Serverfehler mit langer Seite
+- **WHEN** die Box ein Schreiben mit HTTP 500 und einer langen HTML-Seite beantwortet
+- **THEN** enthält die Meldung den Status 500 und nur den Anfang der Seite
+
+### Requirement: Meldung bei abgelehnten Zugangsdaten
+Scheitert das Schreiben, weil die Box Benutzername oder Passwort ablehnt, MUST die Meldung zur erneuten Anmeldung auffordern und nicht ein fehlendes Recht nennen. Fehlende Rechte MUST sie nur nennen, wenn alle Fehler des Aufrufs Rechte betreffen.
+
+#### Scenario: Passwort geändert
+- **WHEN** nach einer Passwortänderung ein Plan gespeichert wird
+- **THEN** sagt die Meldung, dass die Anmeldung abgelehnt wurde
+
+#### Scenario: Gemischte Fehler
+- **WHEN** ein Ziel an fehlenden Rechten und ein anderes an einer Zeitüberschreitung scheitert
+- **THEN** nennt die Meldung beide mit ihrem Fehler
+
+### Requirement: Grund bei Zeitüberschreitung der Anmeldung
+Antwortet die Box bei der Anmeldung nicht rechtzeitig, MUST die Meldung das nennen.
+
+#### Scenario: Keine Antwort
+- **WHEN** die Anmeldung in eine Zeitüberschreitung läuft
+- **THEN** steht in Log und Meldung, dass keine Antwort kam

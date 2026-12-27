@@ -277,7 +277,7 @@ Die Karte MUST die optionalen Schlüssel `linked` (Wahrheitswert) und `title` (T
 - **THEN** verhält sie sich wie eine Karte mit diesem einen Raum
 
 ### Requirement: Anzeige verknüpfter Räume
-Verknüpft MUST die Karte Plan, Status und Temperaturen des ersten Raums zeigen, ohne Raumauswahl. Als Überschrift MUST sie `title` zeigen, sonst die Raumnamen, und darunter die Räume nennen, für die Änderungen gelten. Unterscheiden sich die Räume in Plan, Zeitplan-Schalter, Komfort- oder Eco-Temperatur, MUST ein Hinweis nennen, worin, und dass die Werte des ersten Raums angezeigt sind.
+Verknüpft MUST die Karte Plan, Status und Temperaturen des ersten Raums zeigen, ohne Raumauswahl. Als Überschrift MUST sie `title` zeigen, sonst die Raumnamen, und darunter die Räume nennen, für die Änderungen gelten. Unterscheiden sich die Räume in Plan, Zeitplan-Schalter, Komfort-, Eco- oder Urlaubstemperatur, MUST ein Hinweis nennen, worin, und dass die Werte des ersten Raums angezeigt sind.
 
 #### Scenario: Zwei Regler eines Zimmers
 - **WHEN** die Karte mit `linked: true`, `title: Bad` und den Sensoren *Zeitplan* der Regler „Bad links“ und „Bad rechts“ konfiguriert ist
@@ -378,11 +378,11 @@ Linie, Uhrzeit und Hervorhebung des Tages MUST keine Eingaben annehmen. Das Weit
 - **THEN** hat derselbe Block weiter den Fokus
 
 ### Requirement: Unbekannte Urlaubszeiträume
-Sind die Zeiträume eines Thermostats unbekannt, MUST die Karte „nicht verfügbar“ anzeigen und nicht, dass kein Urlaub geplant ist.
+Sind die Zeiträume eines Thermostats unbekannt, MUST die Karte „nicht verfügbar“ anzeigen und nicht, dass kein Urlaub geplant ist. Meldet die Box, dass ein Urlaub läuft, MUST der Chip das zeigen.
 
 #### Scenario: Zeiträume unbekannt
 - **WHEN** das Attribut `periods` des Binary Sensors leer (`null`) ist
-- **THEN** zeigen Urlaubs-Chip und Urlaubsliste „nicht verfügbar“
+- **THEN** zeigt die Urlaubsliste „nicht verfügbar“, ebenso der Urlaubs-Chip, solange kein Urlaub läuft
 
 ### Requirement: Block drücken nach einer Eingabe
 Drückt der Nutzer direkt nach dem Tippen einer Temperatur auf einen Block, MUST die Karte die Temperatur senden und danach weiter alle Zustandsänderungen zeigen.
@@ -422,3 +422,10 @@ Der Hinweis zur Urlaubstemperatur MUST die Temperatur mit dem Dezimalzeichen der
 #### Scenario: Deutsche Oberfläche
 - **WHEN** 16 °C bekannt sind und die Sprache Deutsch ist
 - **THEN** nennt der Hinweis „16,0 °C“
+
+### Requirement: Urlaub verknüpfter Räume
+Verknüpft MUST Urlaubs-Chip und Urlaubsliste die Zeiträume aller Räume zeigen; ein Zeitraum, den nicht alle haben, MUST seine Räume nennen. Läuft in einem Raum ein Urlaub, MUST er sich beenden lassen, und solange nicht alle im Urlaub sind, MUST sich eine Abwesenheit starten lassen. Ist für einen der Räume keine Urlaubstemperatur bekannt, MUST das Feld ein Pflichtfeld sein.
+
+#### Scenario: Urlaub nur am zweiten Thermostat
+- **WHEN** nur der zweite Raum einen Zeitraum hat
+- **THEN** zeigt die Karte ihn mit dessen Namen, und *Entfernen* ruft `clear_holidays` nur für diesen Raum auf

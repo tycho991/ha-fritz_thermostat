@@ -18,7 +18,7 @@ Nach erfolgreichem Setzen der Komfort- oder Eco-Temperatur MUST die Integration 
 - **THEN** zeigen beide Entitäten 21 °C, sobald der Aufruf zurückkehrt
 
 ### Requirement: Fehlermeldung beim Setzen
-Lehnt die Box eine Komfort- oder Eco-Temperatur ab, MUST die Meldung den HTTP-Status und den Fehlertext der Box nennen, gekürzt auf höchstens 300 Zeichen.
+Lehnt die Box eine Komfort- oder Eco-Temperatur ab, MUST die Meldung den HTTP-Status und den Fehlertext der Box nennen, gekürzt auf 300 Zeichen und ein Auslassungszeichen.
 
 #### Scenario: Lange Fehlerantwort
 - **WHEN** die Box mit HTTP 400 und einem sehr langen Text antwortet

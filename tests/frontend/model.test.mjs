@@ -411,3 +411,10 @@ test("mergePeriods joins equal periods of several rooms and keeps the others", (
     { start: 20, end: 40, rooms: ["right"] },
   ]);
 });
+
+test("runningPeriods returns every period running at a moment", () => {
+  const periods = [{ start: 10, end: 20 }, { start: 10, end: 40 }, { start: 30, end: 50 }];
+  assert.deepEqual(model.runningPeriods(periods, 15), [periods[0], periods[1]]);
+  assert.deepEqual(model.runningPeriods(periods, 40), [periods[2]]);
+  assert.deepEqual(model.runningPeriods(periods, 5), []);
+});

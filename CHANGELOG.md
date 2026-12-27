@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- In a linked card, *Start absence* could cut short a holiday running in one of the rooms. It applies
+  to the other rooms only then.
+- *Remove* also deleted a holiday of another linked room that started at the same time but ended
+  differently.
+- With different ends the holiday chip named the earlier one.
+- The temperature hint of the holiday form could say "optional" while the field was required.
+
 ## [0.7.4] - 2026-12-27
 
 ### Fixed

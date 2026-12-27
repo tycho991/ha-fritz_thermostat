@@ -272,7 +272,12 @@ export function parsePeriods(periods) {
 }
 
 export function runningPeriod(periods, now) {
-  return periods.find((period) => period.start <= now && now < period.end) || null;
+  return runningPeriods(periods, now)[0] || null;
+}
+
+/** All periods that run at a moment; several rooms can have one each, with different ends. */
+export function runningPeriods(periods, now) {
+  return periods.filter((period) => period.start <= now && now < period.end);
 }
 
 export function nextPeriod(periods, now) {

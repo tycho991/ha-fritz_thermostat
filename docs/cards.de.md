@@ -269,9 +269,12 @@ Auf dem Handy füllt der Dialog den Bildschirm:
 ### Wenn die Regler unterschiedlich eingestellt sind
 
 Der Dialog zeigt die Werte des ersten Mitglieds. Unterscheiden sich die Mitglieder in Plan,
-Zeitplan-Schalter, Komfort- oder Eco-Temperatur, nennt ein Hinweis den Unterschied:
+Zeitplan-Schalter, Komfort-, Eco- oder Urlaubstemperatur, nennt ein Hinweis den Unterschied:
 
 ![Hinweis: Die Regler haben eine unterschiedliche Komfort-Temperatur](../assets/guide/card-linked.de.png)
+
+Urlaube zeigt der Dialog für alle Mitglieder gemeinsam. Ein Zeitraum, den nicht alle haben, nennt die
+Mitglieder, die ihn haben.
 
 Jede Änderung im Dialog gilt für alle Mitglieder. Um sie anzugleichen, speichere den Plan einmal
 oder gib die Temperatur noch einmal ein.

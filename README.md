@@ -445,8 +445,8 @@ you delete it with `clear_holidays`.
 
 | Attribute | Content |
 |---|---|
-| `periods` | Holiday periods of the thermostat sorted by start, each with `start` and `end` (time with time zone and the year Home Assistant assigned) |
-| `temperature` | Holiday temperature stored on the Fritzbox, empty without periods |
+| `periods` | Holiday periods of the thermostat sorted by start, each with `start` and `end` (time with time zone and the year Home Assistant assigned); `null` while the thermostat cannot be read |
+| `temperature` | Holiday temperature stored on the Fritzbox, empty without periods or while the thermostat cannot be read |
 
 `number.<thermostat>_holiday_temperature` shows the holiday temperature of the Fritzbox, or the
 remembered one when the thermostat has no periods. Setting it changes the temperature of all

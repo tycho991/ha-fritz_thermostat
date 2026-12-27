@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Linked thermostats showed only the holidays of the first one: a holiday of another one was
+  invisible and could not be removed. Holidays of all linked rooms are listed now, with the room
+  names where they differ, and the holiday temperature is part of the difference notice.
+
 ## [0.7.3] - 2026-12-27
 
 ### Fixed

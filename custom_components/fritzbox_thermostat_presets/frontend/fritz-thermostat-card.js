@@ -603,17 +603,21 @@ class FritzThermostatCard extends HTMLElement {
   /** Labels of the values in which the linked rooms differ from the shown room. */
   _linkedDifferences() {
     if (!this._linked) return [];
-    const shown = this._room;
-    const others = this._rooms.filter((room) => room !== shown);
-    const value = (room, role) => this._state(role, room)?.state;
+    // A room that cannot be read has no value to differ in
+    const value = (room, role) => {
+      const state = this._state(role, room)?.state;
+      return state === "unavailable" ? undefined : state;
+    };
     const checks = [
-      ["tabSchedule", (room) => JSON.stringify(this._currentSchedule(room))],
+      ["tabSchedule", (room) => (value(room, "schedule") === undefined ? undefined : JSON.stringify(this._currentSchedule(room)))],
       ["scheduleActive", (room) => value(room, "switch")],
       ["comfortTemperature", (room) => value(room, "comfort")],
       ["ecoTemperature", (room) => value(room, "eco")],
       ["holidayTemperature", (room) => value(room, "holidayTemperature")],
     ];
-    return checks.filter(([, read]) => others.some((room) => read(room) !== read(shown))).map(([label]) => this._t(label));
+    return checks
+      .filter(([, read]) => new Set(this._rooms.map(read).filter((item) => item !== undefined)).size > 1)
+      .map(([label]) => this._t(label));
   }
 
   _state(role, room = this._room) {
@@ -858,7 +862,7 @@ class FritzThermostatCard extends HTMLElement {
       const next = model.nextPeriod(holidays.periods, now);
       let text = this._t(holidays.unknown.length ? "unavailable" : "noHoliday");
       if (holidays.on) text = ends.length ? this._t("holidayUntil", { time: this._formatMoment(Math.max(...ends)) }) : this._t("running");
-      else if (next) text = this._t("holidayFrom", { time: this._formatMoment(next.start) });
+      else if (next && !holidays.unknown.length) text = this._t("holidayFrom", { time: this._formatMoment(next.start) });
       chips += `<button class="chip holiday ${holidays.on ? "on" : ""}" data-action="tab" data-tab="holiday"><span class="dot"></span>${esc(this._t("holiday"))}: ${esc(text)}</button>`;
     }
     return `<div class="status"><span class="phase">${phase}</span>${chips}</div>`;

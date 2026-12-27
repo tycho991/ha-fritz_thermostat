@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A linked card named a later holiday as the next one although another room could not be read.
+- A thermostat that could not be read counted as set differently in a linked card.
+
 ## [0.7.5] - 2026-12-27
 
 ### Fixed

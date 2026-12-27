@@ -102,8 +102,9 @@ async def test_without_devices_setup_works_and_values_are_kept(
     mock_api.get_devices.side_effect = FritzConnectionError("no devices")
     await config_entry.runtime_data.devices.async_refresh()
     assert thermostat_device(hass).sw_version == "05.34"
-    # Only the device page needs the devices: no warning in the log
-    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    # Only the device page needs the devices: no warning in the log. Only our loggers: on a slow machine
+    # asyncio warns about slow tasks and names them after this test, which contains "devices"
+    warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name.startswith("custom_components")]
     assert not [record for record in warnings if "devices" in record.getMessage()]
 
 

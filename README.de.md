@@ -32,7 +32,7 @@ du sie in Dashboards, Skripten und Automationen nutzen kannst.
   einem Symbol, das den Wochenplan des Raums öffnet
 - Nutzt die offizielle, dokumentierte
   [FRITZ! Smart Home REST-API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
-- Einrichtung über die Oberfläche, kein YAML nötig
+- Einrichtung über die Oberfläche, kein YAML nötig; später angemeldete Thermostate erscheinen von selbst
 - Lokale Abfrage alle 60 Sekunden, keine Cloud
 - Erneute Anmeldung, wenn sich das Passwort ändert
 - Diagnosedaten für Fehlerberichte
@@ -114,6 +114,10 @@ bei der Einrichtung hatte. Mit englischer Oberfläche heißen sie z. B.
 `number.wohnzimmer_comfort_temperature`, `number.wohnzimmer_eco_temperature`,
 `sensor.wohnzimmer_schedule`, `switch.wohnzimmer_schedule_active`,
 `binary_sensor.wohnzimmer_holiday_active` und `number.wohnzimmer_holiday_temperature`.
+
+Ein Thermostat, das du anmeldest, während Home Assistant läuft, bekommt mit der nächsten Abfrage
+sein Gerät und seine Entitäten, ohne Neuladen; ebenso, wenn du sein Gerät löschst und es neu
+anmeldest. Werte, die du an den Temperatur-Entitäten setzt, werden auf 0,5 °C gerundet.
 
 ### Dashboard-Karte
 
@@ -436,6 +440,10 @@ liegt, Zeiträume von einem Jahr oder länger oder mit Ende mehr als ein Jahr vo
 Temperaturen außerhalb von 8–28 °C oder nicht in 0,5er-Schritten. Verletzt eines von mehreren
 Zielen eine Regel, wird kein Thermostat geändert. Die vorherigen Zeiträume stehen im Log.
 
+**Nicht erreichbare Thermostate:** Ein als Gerät oder Entität genanntes Thermostat, das die
+Fritzbox nicht meldet, lässt die Aktion mit seinem Namen fehlschlagen, nachdem die anderen geändert
+wurden. Eines, das nur zu einem Zielbereich oder Label gehört, wird übersprungen und im Log genannt.
+
 **Beendete Zeiträume werden gelöscht:** Die Fritzbox speichert Urlaube ohne Jahreszahl und
 löscht sie nach dem Ende nicht, der Weihnachtsurlaub vom letzten Jahr würde also erneut
 greifen. Home Assistant merkt sich deshalb, zu welchem Jahr jeder Zeitraum gehört, und löscht
@@ -501,6 +509,9 @@ bleibt nicht verfügbar und lässt sich auf seiner Geräteseite über **Löschen
 | *Anmeldung fehlgeschlagen oder fehlende Benutzerrechte* bei der Einrichtung | Benutzername und Passwort prüfen. Der Benutzer braucht das Recht **Smart Home**. |
 | *Verbindung fehlgeschlagen* | Host prüfen, statt `fritz.box` die IP-Adresse versuchen. FRITZ!OS muss 8.20 oder neuer sein, ältere Versionen haben die REST-API nicht. |
 | *Zugriff verweigert … benötigt das Recht 'FRITZ!Box Einstellungen'* beim Ändern | Dem Fritzbox-Benutzer das Recht **FRITZ!Box Einstellungen** geben. |
+| *Die FRITZ!Box hat Benutzername oder Passwort abgelehnt* | Passwort oder Benutzer haben sich geändert. Melde dich in der Integration neu an (**Einstellungen → Geräte & Dienste**). |
+| *Die Fritzbox nimmt nach Fehlversuchen eine Zeit lang keine Anmeldung an* | Die Fritzbox sperrt Anmeldungen nach falschen Passwörtern, auch von anderen Geräten. Kurz warten und erneut versuchen. |
+| Eine Aktion meldet ein Thermostat als *not available* | Die Fritzbox meldet es nicht mehr, oder es gehört zu einer zweiten Fritzbox, deren Eintrag nicht geladen ist. Thermostat in der Fritzbox prüfen oder sein Gerät löschen, wenn es weg ist. |
 | Ändern eines Werts schlägt fehl | Ist für das Thermostat in der Fritzbox eine **Temperaturgrenze** eingestellt, werden Werte außerhalb davon möglicherweise abgelehnt. |
 | Wert in Home Assistant geändert, aber das Thermostat-Display zeigt noch den alten | Die Fritzbox überträgt den neuen Wert beim nächsten Funkkontakt des Thermostats; das kann einige Minuten dauern. |
 | Thermostat erscheint doppelt | Diese Integration legt eigene Geräte an, getrennt von der AVM-FRITZ!SmartHome-Integration. |
@@ -514,6 +525,11 @@ als 25 Minuten (Zeitplan, *Zeitplan aktiv*, Urlaubstemperatur, je Thermostat), d
 sich nicht auf alte Werte verlassen. Mit der ersten Antwort der Fritzbox sind sie wieder da. Im Log
 steht eine Warnung zu Beginn und eine Meldung am Ende eines Ausfalls. Anfragen an die Fritzbox
 laufen nacheinander, eine abgelaufene Sitzung wird so einmal erneuert.
+
+**Anmeldesperre:** Nach falschen Passwörtern erlaubt die Fritzbox eine Zeit lang keine Anmeldung
+(`BlockTime`). Die Integration versucht es in dieser Zeit nicht, behandelt das wie einen kurzen
+Ausfall und meldet sich danach von selbst an. Von der Fritzbox abgelehnte Zugangsdaten sendet sie
+nicht erneut: Home Assistant fragt dich nach neuen.
 
 ### Debug-Protokoll
 

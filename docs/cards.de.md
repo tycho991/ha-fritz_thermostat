@@ -315,6 +315,17 @@ Die Karte arbeitet dann wie der Dialog einer Gruppe oben: ein Plan, alle Änderu
 alle Regler, und ein Hinweis erscheint, wenn sie sich unterscheiden. Mit `linked: true` und nur
 einem Raum verhält sich die Karte wie gewohnt.
 
+Urlaub in verknüpften Räumen:
+
+- Chip und Liste zeigen die Urlaube **aller** Räume. Ein Zeitraum, den nicht alle haben, nennt seine
+  Räume (*nur …*). Bei verschiedenen Enden zeigt der Chip das späteste.
+- **Entfernen** trifft nur Räume mit genau diesem Beginn und Ende.
+- Ist ein Raum im Urlaub, gilt **Jetzt abwesend bis …** nur für die übrigen, damit der laufende
+  Urlaub sein Ende behält. Zum Verlängern die Abwesenheit beenden und neu starten.
+- Ein nicht lesbarer Raum wird als *Nicht verfügbar* genannt; die Karte behauptet dann nicht, es
+  gebe keinen Urlaub.
+- Die Urlaubstemperatur ist Pflicht, solange einer der Räume keine hat.
+
 ## Fehlerbehebung
 
 | Problem | Lösung |
@@ -325,6 +336,9 @@ einem Raum verhält sich die Karte wie gewohnt.
 | Die Karte sagt, sie braucht FRITZ!SmartHome | Die Regler-Karte funktioniert nur mit Klima-Entitäten von FRITZ!SmartHome. Richte FRITZ!SmartHome ein oder nimm `custom:fritz-thermostat-card`. |
 | *Custom element doesn't exist: fritz-thermostat-dial* | Starte Home Assistant nach der Installation oder einem Update der Integration neu. |
 | Nach einem Update zeigt die Handy-App noch die alte Karte | Leere den Frontend-Cache der Companion App (**Einstellungen → Companion App → Fehlerbehebung → Frontend-Cache zurücksetzen**, auf iOS unter **Debugging**) oder beende die App ganz. Im Browser lade die Seite mit Strg+Umschalt+R neu. |
+| Der Reiter Urlaub meldet *Nicht verfügbar* | Das Thermostat war länger als 25 Minuten nicht lesbar. Verbindung von Fritzbox und Thermostat prüfen. |
+| *Speichern* scheitert mit *not available (…)* | Eines der Thermostate der Karte meldet die Fritzbox nicht mehr. Die anderen wurden gespeichert. |
+| *Speichern* scheitert mit *Die FRITZ!Box hat Benutzername oder Passwort abgelehnt* | In der Integration neu anmelden. |
 | *Speichern* scheitert mit *Zugriff verweigert … benötigt das Recht 'FRITZ!Box Einstellungen'* | Gib dem Fritzbox-Benutzer dieser Integration das Recht **FRITZ!Box Einstellungen**. |
 | Die Fritzbox zeigt einen anderen Plan als Home Assistant | Der Regler steckt vermutlich noch in einer Gruppe der Fritzbox. Lösche die Gruppe in der Fritzbox ([warum](#gruppen-der-fritzbox)). |
 | Ein Regler steht zweimal unter Geräte | So gewollt: ein Gerät je Integration, siehe [oben](#jeder-regler-erscheint-zweimal). |

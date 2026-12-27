@@ -68,6 +68,14 @@ then reports missing rights. Error messages show `message (field)` instead of th
 | Recurrence | Not documented and not checked (needs a period ending overnight); the integration deletes ended periods itself. | – |
 | Status | `isHolidayActive` and `isSummertimeActive` are read-only in `overview/units` and the configuration. | Spec, Own box |
 
+## Login
+
+| Topic | Finding | Source |
+|---|---|---|
+| Block after failed logins | `login_sid.lua` returns `BlockTime`, the "time in seconds during which no further login attempt is allowed". The own box sends the field with the challenge (0 without a block). | [AVM technical note](https://fritz.support/resources/HTTP_Session-ID_EN.pdf), Own box |
+| Correct credentials during a block | Not checked, it would lock the own box. Irrelevant for the integration: it makes no attempt while `BlockTime` is above 0. | – |
+| Integration | Checks `BlockTime` of the challenge before answering (after a wrong answer the box reports a block itself, so only the value before tells the two apart). Rejected credentials are not sent again until the config entry is reloaded. | Change `fix-login-block` |
+
 ## Other
 
 - Writing needs the right *FRITZ!Box Einstellungen* (`/configuration` requires `boxadmin` or
@@ -103,6 +111,7 @@ summer period were unchanged throughout.
 | Invalid entries | HTTP 400, codes 1000 / 2004, see [Errors](#errors) |
 | Invalid SID | HTTP 400, code 3001; also ends the valid session of the same user |
 | Group | Member has `groupUid`; member and group timers are independent; the member follows its own timer |
+| Group IDs | `UID` and `ain` of a group unit are equal (`grp…`), seen in the registry of an older install; a thermostat's `UID` has a suffix (`-1`) its `ain` does not |
 
 ### Real test in Home Assistant (ha-dev, HA 2026.10.2)
 
@@ -266,6 +275,28 @@ subscription to `call_service` events confirmed that none arrived.
 | Without `linked` | Room select, "Also save for" and `switch.toggle` for the shown room as before; `linked` with one room behaves like a single room |
 | Editor | The climate picker offers the AVM climate entities and the group; `schedule_entity` is a multiple selector |
 | Phone | 360 px light and dark, the dialog fills the screen without horizontal scrolling |
+
+## Test against a simulated box
+
+On 2026-12-27, for what cannot be tried on a real box without changing or locking it: a fresh Home
+Assistant 2026.12.0 container with the integration, and a small stand-in for the FRITZ!Box in the
+same container (`login_sid.lua` with PBKDF2 challenge and `BlockTime`, `overview/units`,
+`overview/devices`, `configuration/units` with the merge rules for timer and holiday periods above).
+The instance had no credentials of a real box. Cards were driven with Playwright.
+
+| Check | Result |
+|---|---|
+| Linked card, holiday only on the second thermostat | Shown with its name, *Remove* deletes it on the box |
+| Absence while the first one is on holiday | Only the second gets one; the running period keeps its end; both marked running, chip names the latest end; *End absence* ends both |
+| Same start, different ends | Two rows; *Remove* deletes only the chosen one |
+| Password changed on the box | Exactly one login with the old password, re-authentication requested, actions fail with `login_rejected`; after the new password the entities are back |
+| Login block caused by another device | No login attempt during the block, no re-authentication, values kept; one successful login afterwards without the user |
+
+After a password change the entities are unavailable, and Home Assistant skips actions on
+unavailable entities silently (the call succeeds, nothing is sent).
+
+A stand-in shows how the integration reacts, not how the box behaves: its rules are the findings and
+assumptions of this file.
 
 ## Sources
 

@@ -38,7 +38,7 @@ from dashboards, scripts and automations.
   opens the weekly schedule of the room
 - Uses the official, documented
   [FRITZ! Smart Home REST API](https://fritz.support/resources/SmarthomeRestApiFRITZOS82.html)
-- Set up through the UI, no YAML required
+- Set up through the UI, no YAML required; thermostats paired later appear by themselves
 - Local polling (every 60 seconds), no cloud
 - Re-authentication when the password changes
 - Diagnostics download for bug reports
@@ -118,6 +118,10 @@ The entity IDs depend on the thermostat name and the language of your Home Assis
 time of setup. With a German UI they are e.g. `number.living_room_komfort_temperatur`,
 `sensor.living_room_zeitplan`, `switch.living_room_zeitplan_aktiv`,
 `binary_sensor.living_room_urlaub_aktiv` and `number.living_room_urlaubstemperatur`.
+
+A thermostat you pair while Home Assistant runs gets its device and entities with the next poll,
+without a reload; the same applies if you delete its device and pair it again. Values you set on the
+temperature entities are rounded to 0.5 °C.
 
 ### Dashboard card
 
@@ -432,6 +436,10 @@ ending more than a year ahead, and temperatures outside 8–28 °C or not in 0.5
 one of several targets breaks a rule, no thermostat is changed. The previous periods are written
 to the log.
 
+**Thermostats that cannot be reached:** a thermostat you name as device or entity that the Fritzbox
+does not report makes the action fail with its name, after the others were changed. One that only
+belongs to a targeted area or label is skipped and logged.
+
 **Ended periods are deleted:** the Fritzbox stores holidays without a year and does not delete
 them after they end, so last year's Christmas holiday would apply again. Home Assistant
 therefore remembers which year each period belongs to and deletes ended periods from the
@@ -496,6 +504,9 @@ can be removed with **Delete** on its device page.
 | *Invalid authentication or missing user rights* during setup | Check username and password. Make sure the user has the **Smart Home** right. |
 | *Failed to connect* | Check the host. Try the IP address instead of `fritz.box`. Make sure FRITZ!OS is 8.20 or newer (older versions don't have the REST API). |
 | *Access denied … needs the right 'FRITZ!Box settings'* when changing a value | Give the Fritzbox user the right **FRITZ!Box Einstellungen**. |
+| *The FRITZ!Box rejected the user name or password* | The password or user changed. Log in again in the integration (**Settings → Devices & services**, the integration asks to authenticate again). |
+| *The Fritzbox accepts no logins for a while after failed attempts* | The Fritzbox blocks logins after wrong passwords, also from other devices. Wait a moment and try again. |
+| An action reports a thermostat as *not available* | The Fritzbox no longer reports it, or it belongs to a second Fritzbox whose entry is not loaded. Check the thermostat in the Fritzbox, or delete its device if it is gone. |
 | Changing a value fails | If a **temperature limit** (*Temperaturgrenze*) is set for the thermostat in the Fritzbox, values outside this range may be rejected. |
 | Value is shown in Home Assistant but the thermostat display hasn't changed yet | The Fritzbox sends the new value with the next radio contact of the thermostat, which can take a few minutes. |
 | Thermostat shows up twice | This integration creates its own devices, separate from the built-in AVM FRITZ!SmartHome integration. |
@@ -509,6 +520,11 @@ for more than 10 minutes (comfort and eco temperature, *Holiday active*) or 25 m
 values. They come back with the first answer of the Fritzbox. The log has one warning at the start
 of an outage and one message at its end. Requests to the Fritzbox are sent one after another, so
 a session that expired is renewed once.
+
+**Login block:** after wrong passwords the Fritzbox allows no login for a while (`BlockTime`). The
+integration does not try during that time and treats it like a short outage; it logs in by itself
+afterwards. Credentials the Fritzbox has rejected are not sent again: Home Assistant asks you for
+new ones.
 
 ### Debug logging
 
@@ -548,6 +564,10 @@ docker compose up -d
 Home Assistant runs at http://localhost:8123 and loads the integration from
 `custom_components/`. Run `docker compose restart` after code changes.
 
+Set up against a real Fritzbox, this instance reads and **writes real thermostats**. To try changes
+that write, block the service calls in the browser or use a simulated box, as described in
+[docs/fritzbox-timer-notes.md](docs/fritzbox-timer-notes.md#test-against-a-simulated-box).
+
 ### Tests
 
 ```bash
@@ -577,6 +597,15 @@ Upstream changes are merged with:
 git fetch upstream
 git merge upstream/main
 ```
+
+### Releases
+
+1. A change is merged into `main` through a pull request, with its entry under *Unreleased* in
+   `CHANGELOG.md`; the OpenSpec change is archived.
+2. A release pull request sets `version` in
+   `custom_components/fritzbox_thermostat_presets/manifest.json` and dates the CHANGELOG section.
+3. A GitHub release `vX.Y.Z` on `main` with that section as text. The workflow
+   `release.yml` then attaches `fritzbox_thermostat_presets.zip`, which HACS installs.
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec): proposals,
 specs, designs and tasks live in `openspec/changes/<name>/`, accepted specs in
